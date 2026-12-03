@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>픽셀 크로니클: 솔로 턴제 아레나</title>
+  <meta name="description" content="대표 도트 영웅을 선택하고 적의 예고 패턴을 읽어 3웨이브 던전 보스를 격파하는 1인 턴제 전략 브라우저 게임" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230f172a'/%3E%3Crect x='1' y='1' width='14' height='14' fill='%231d4ed8'/%3E%3Crect x='4' y='3' width='8' height='2' fill='%23facc15'/%3E%3Crect x='3' y='5' width='10' height='6' fill='%23ffffff'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%230f172a'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%230f172a'/%3E%3Crect x='5' y='11' width='6' height='2' fill='%23facc15'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#arena-main">게임 조작 영역으로 건너뛰기</a>
+
+  <div class="page-shell" id="top">
+    <!-- 상단 헤더: 게임 타이틀 및 즉시 설정/제어 바 -->
+    <header class="top-header pixel-surface">
+      <div class="brand-group">
+        <canvas id="header-mascot" class="header-mascot" width="44" height="44" aria-hidden="true"></canvas>
+        <div class="title-block">
+          <div class="badge-row">
+            <span class="studio-badge">SOLO PIXEL TURN RPG</span>
+            <span class="version-chip" id="difficulty-chip">적 공격 배율 1.35x</span>
+          </div>
+          <h1>픽셀 크로니클: 솔로 턴제 아레나</h1>
+          <p class="subtitle">적의 다음 행동 예고를 읽고 공격·방어·필살기를 선택해 3웨이브 보스를 물리치는 1인 도트 전술 게임</p>
+        </div>
+      </div>
+
+      <div class="utility-controls" role="toolbar" aria-label="게임 환경 및 진행 제어">
+        <button type="button" id="btn-pause" class="util-btn" aria-pressed="false">
+          일시정지 (P)
+        </button>
+        <button type="button" id="btn-mute" class="util-btn" aria-pressed="false">
+          효과음: 켜짐 (M)
+        </button>
+        <button type="button" id="btn-motion" class="util-btn" aria-pressed="false">
+          움직임 줄이기: 꺼짐
+        </button>
+        <button type="button" id="btn-restart-top" class="util-btn restart-accent">
+          새 판 시작 (R)
+        </button>
+      </div>
+    </header>
+
+    <!-- 메인 2열 영역: 좌측 전투·조작 영역 / 우측 규칙·상태·보존 기록 -->
+    <main id="arena-main" class="workspace-grid">
+      <!-- 좌측 핵심 게임 스테이지 및 조작부 -->
+      <section class="arena-panel pixel-surface" aria-labelledby="arena-heading">
+        <div class="hud-strip">
+          <div class="hud-left">
+            <h2 id="arena-heading" class="sr-only">전투 스테이지 및 핵심 조작</h2>
+            <span id="state-badge" class="state-badge state-ready" role="status" aria-live="polite">대기 · 영웅 선택</span>
+            <span class="hud-stat">웨이브 <strong id="hud-wave">1 / 3</strong></span>
+            <span class="hud-stat">턴 <strong id="hud-turn">0</strong></span>
+            <span class="hud-stat">행동 반영 <strong id="hud-actions">0</strong>회</span>
+            <span class="hud-stat">점수 <strong id="hud-score">0</strong></span>
+          </div>
+          <div class="hud-right">
+            <div class="timer-group" aria-label="현재 턴 남은 시간">
+              <span class="timer-label">턴 제한 <strong id="hud-turn-timer">12.0s</strong></span>
+              <div class="timer-track" aria-hidden="true">
+                <div id="turn-timer-fill" class="timer-fill"></div>
+              </div>
+            </div>
+            <span class="hud-stat elapsed-stat">경과 <strong id="hud-elapsed">00:00.0</strong></span>
+          </div>
+        </div>
+
+        <!-- 픽셀 배틀 캔버스 스테이지 -->
+        <div class="stage-wrapper" id="stage-wrapper">
+          <canvas id="battle-canvas" width="760" height="252" aria-label="픽셀 전투 아레나 화면"></canvas>
+
+          <!-- 대기 / 일시정지 / 성공 / 실패 상태 오버레이 카드 -->
+          <div id="stage-overlay" class="stage-overlay" role="region" aria-live="polite">
+            <div class="overlay-card">
+              <p id="overlay-kicker" class="overlay-kicker">SOLO DUNGEON CHALLENGE</p>
+              <h3 id="overlay-title" class="overlay-title">출전할 대표 도트 영웅을 선택하세요</h3>
+              <p id="overlay-desc" class="overlay-desc">아래 4명의 도트 영웅 중 하나를 고른 뒤 전투 시작을 누르면 Wave 1부터 즉시 시작합니다.</p>
+              <div class="overlay-actions">
+                <button type="button" id="btn-overlay-primary" class="cta-primary">
+                  ▶ 선택한 영웅으로 전투 시작 (Enter)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 전투 로그 바 (입력 1회당 상태 변화 실시간 텍스트 피드백) -->
+        <div class="battle-log-bar" role="status" aria-live="polite">
+          <span class="log-tag">전투 기록</span>
+          <p id="battle-log-text" class="log-message">영웅을 선택하고 [전투 시작]을 누르거나 단축키(Enter)로 출격하세요.</p>
+        </div>
+
+        <!-- 대표 도트 영웅 4종 선택 로스터 -->
+        <div class="roster-section">
+          <div class="sub-header">
+            <h3 class="sub-title">대표 도트 영웅 선택 <span class="sub-hint">(대기 중 클릭하거나 새 판에 적용)</span></h3>
+            <span id="selected-hero-summary" class="hero-summary-tag">선택됨: 조개기사 수달 · 수호/반격형</span>
+          </div>
+          <div id="hero-roster" class="hero-roster" role="radiogroup" aria-label="출전 도트 영웅 선택">
+            <!-- JS에서 4종 도트 초상화 캔버스와 함께 렌더링 -->
+          </div>
+        </div>
+
+        <!-- 핵심 조작 3버튼 전술 커맨드 덱 -->
+        <div class="command-section">
+          <div class="sub-header">
+            <h3 class="sub-title">핵심 전술 조작 <span class="sub-hint">(마우스 클릭 또는 키보드 숫자 1 · 2 · 3)</span></h3>
+            <span id="mp-indicator" class="mp-indicator">현재 기력(MP): ◆◇◇ (1 / 3)</span>
+          </div>
+          <div class="command-grid">
+            <button type="button" id="cmd-attack" class="cmd-btn cmd-attack" data-action="attack">
+              <span class="cmd-top">
+                <span class="key-cap">1</span>
+                <strong class="cmd-name">기본 공격</strong>
+                <span class="cmd-badge">기력 +1</span>
+              </span>
+              <span id="cmd-attack-desc" class="cmd-desc">적에게 16 피해 · 차징 중인 적 타격 시 파쇄 기절 보너스</span>
+            </button>
+
+            <button type="button" id="cmd-guard" class="cmd-btn cmd-guard" data-action="guard">
+              <span class="cmd-top">
+                <span class="key-cap">2</span>
+                <strong class="cmd-name">방어 · 패링</strong>
+                <span class="cmd-badge">피해 -70% · 기력 +1</span>
+              </span>
+              <span id="cmd-guard-desc" class="cmd-desc">적의 공격을 막아내고 즉시 반격 피해 부여</span>
+            </button>
+
+            <button type="button" id="cmd-special" class="cmd-btn cmd-special" data-action="special">
+              <span class="cmd-top">
+                <span class="key-cap">3</span>
+                <strong id="cmd-special-name" class="cmd-name">기력 집중</strong>
+                <span id="cmd-special-badge" class="cmd-badge">기력 +2 · 회복</span>
+              </span>
+              <span id="cmd-special-desc" class="cmd-desc">기력 3 달성 시 방어를 관통하는 고유 필살기로 전환</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 우측 사이드바: 게임 규칙·조작법·보존 전적·저장소 복구 상태 -->
+      <aside class="side-column" aria-label="게임 규칙 및 저장 기록">
+        <!-- 카드 1: 게임 규칙 및 조작 안내 -->
+        <section class="info-card pixel-surface" aria-labelledby="rules-heading">
+          <h2 id="rules-heading" class="card-heading">게임 규칙 및 핵심 조작</h2>
+          <ul class="rule-list">
+            <li><strong>성공(승리) 조건</strong>: 영웅 체력을 유지하며 <strong>Wave 1(숲 고블린) → Wave 2(해골 수호병) → Wave 3(심연의 암흑룡)</strong>을 모두 쓰러뜨리면 승리합니다.</li>
+            <li><strong>실패(패배) 조건</strong>: 전투 도중 <strong>영웅 체력(HP)이 0</strong>이 되면 즉시 패배합니다. (턴 제한 <strong>12초</strong> 초과 시 적 기습 피해 발생)</li>
+            <li><strong>전술 상성 핵심</strong>:
+              <span class="tactic-chips">
+                <span class="tactic-chip">적 공격 예고 → 2번 방어·패링</span>
+                <span class="tactic-chip">적 차징 예고 → 1번·3번 파쇄</span>
+                <span class="tactic-chip">적 방어 예고 → 3번 집중·필살기</span>
+              </span>
+            </li>
+          </ul>
+          <div class="controls-summary" aria-label="키보드 및 마우스 조작 요약">
+            <h3 class="mini-heading">조작 방법 요약</h3>
+            <div class="key-row">
+              <span><kbd>Enter</kbd> 전투 시작 / 결과 후 재시작</span>
+              <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 전술 행동 실행 (1회 = 1턴)</span>
+              <span><kbd>P</kbd> 일시정지·재개 / <kbd>R</kbd> 새 판 초기화 / <kbd>M</kbd> 음소거</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 카드 2: 영구 보존 기록 및 저장 데이터 관리 -->
+        <section class="info-card pixel-surface" aria-labelledby="records-heading">
+          <div class="card-heading-row">
+            <h2 id="records-heading" class="card-heading">보존 전적 및 데이터 상태</h2>
+            <span id="storage-status-badge" class="storage-badge storage-ok" role="status" aria-live="polite">저장소 정상</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">최고 점수</span>
+              <strong id="stat-best-score" class="stat-value">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">누적 승리</span>
+              <strong id="stat-total-clears" class="stat-value">0회</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">총 플레이</span>
+              <strong id="stat-total-runs" class="stat-value">0판</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">최근 결과</span>
+              <strong id="stat-last-outcome" class="stat-value">기록 없음</strong>
+            </div>
+          </div>
+
+          <p id="storage-note" class="storage-note">
+            최고 점수·누적 전적·환경 설정은 재접속 후에도 보존되며, 현재 판 상태는 새 판마다 초기화됩니다.
+          </p>
+
+          <div class="record-actions">
+            <button type="button" id="btn-toggle-history" class="secondary-btn" aria-expanded="false" aria-controls="history-drawer">
+              플레이 기록 표 보기 (0건)
+            </button>
+            <button type="button" id="btn-reset-storage" class="danger-outline-btn">
+              저장 데이터 초기화
+            </button>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- 접이식 플레이 기록 로그 패널 (기본 접힘으로 첫 화면 깔끔함 유지, 클릭 시 최근 플레이 이력 확인) -->
+    <section id="history-drawer" class="history-drawer pixel-surface" hidden aria-labelledby="history-heading">
+      <div class="drawer-header">
+        <div>
+          <h2 id="history-heading" class="card-heading">최근 플레이 기록 로그 (최대 25판 보존)</h2>
+          <p class="drawer-sub">난이도 배율·점수·플레이 시간·도달 웨이브·종료 원인이 자동 기록됩니다.</p>
+        </div>
+        <button type="button" id="btn-close-history" class="secondary-btn">기록 닫기</button>
+      </div>
+      <div class="table-scroll">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th scope="col">회차</th>
+              <th scope="col">영웅</th>
+              <th scope="col">난이도 배율</th>
+              <th scope="col">결과</th>
+              <th scope="col">점수</th>
+              <th scope="col">플레이 시간</th>
+              <th scope="col">웨이브 / 턴</th>
+              <th scope="col">종료 상세 원인</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <tr>
+              <td colspan="8" class="empty-row">아직 완료된 플레이 기록이 없습니다.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
