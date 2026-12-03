@@ -881,14 +881,33 @@
   let match = createFreshMatchState("READY");
 
   /* =========================================================================
-   * 7. 고밀도 타격감 도트 VFX 엔진 (움직임 줄이기 시 즉시 정지 T02-C27)
+   * 7. 고밀도 타격감 도트 VFX & 다중 포즈 애니메이션 엔진 (T02-C12, C15, C27)
    * ========================================================================= */
+  function createUnitAnimState(pose = "idle", dir = 1) {
+    return {
+      pose,
+      elapsedMs: 0,
+      durationMs: 0,
+      fromX: 0,
+      toX: 0,
+      dir,
+      jumpHeight: 0,
+      weaponType: "default"
+    };
+  }
+
   const visual = {
     animClockMs: 0,
     heroVisualX: getTileCenterX(1),
     enemyVisualX: getTileCenterX(5),
-    heroLungeOffsetX: 0,
-    enemyLungeOffsetX: 0,
+    displayHeroHp: HEROES[0].maxHp,
+    lagHeroHp: HEROES[0].maxHp,
+    displayEnemyHp: WAVES[0].maxHp,
+    lagEnemyHp: WAVES[0].maxHp,
+    displayEnemyMaxHp: null,
+    enemySpriteIdOverride: null,
+    heroAnim: createUnitAnimState("idle", 1),
+    enemyAnim: createUnitAnimState("idle", -1),
     heroHitFlashMs: 0,
     enemyHitFlashMs: 0,
     heroGuardMs: 0,
@@ -896,19 +915,33 @@
     screenFlashColor: "#facc15",
     shakeMs: 0,
     shakeAmp: 0,
+    scheduledEvents: [],
     slashArcs: [],
     projectiles: [],
+    breathBeams: [],
+    meteors: [],
     afterimages: [],
     shockwaves: [],
     particles: [],
     floatingTexts: []
   };
 
-  function clearVisualEffectsImmediately() {
+  function flushVisualTimeline() {
+    visual.scheduledEvents.length = 0;
     visual.heroVisualX = getTileCenterX(match.heroTile);
     visual.enemyVisualX = getTileCenterX(match.enemyTile);
-    visual.heroLungeOffsetX = 0;
-    visual.enemyLungeOffsetX = 0;
+    visual.displayHeroHp = match.heroHp;
+    visual.lagHeroHp = match.heroHp;
+    visual.displayEnemyHp = match.enemyHp;
+    visual.lagEnemyHp = match.enemyHp;
+    visual.displayEnemyMaxHp = null;
+    visual.enemySpriteIdOverride = null;
+    visual.heroAnim = createUnitAnimState("idle", match.heroFacing);
+    visual.enemyAnim = createUnitAnimState("idle", match.enemyFacing);
+  }
+
+  function clearVisualEffectsImmediately() {
+    flushVisualTimeline();
     visual.heroHitFlashMs = 0;
     visual.enemyHitFlashMs = 0;
     visual.heroGuardMs = 0;
@@ -917,10 +950,58 @@
     visual.shakeAmp = 0;
     visual.slashArcs.length = 0;
     visual.projectiles.length = 0;
+    visual.breathBeams.length = 0;
+    visual.meteors.length = 0;
     visual.afterimages.length = 0;
     visual.shockwaves.length = 0;
     visual.particles.length = 0;
     visual.floatingTexts.length = 0;
+  }
+
+  function scheduleVisual(delayMs, fn) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    if (delayMs <= 0) {
+      fn();
+      return;
+    }
+    if (visual.scheduledEvents.length >= 24) {
+      visual.scheduledEvents.shift();
+    }
+    visual.scheduledEvents.push({ delayMs, fn });
+  }
+
+  function setHeroPose(pose, durationMs, opts = {}) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    visual.heroAnim = {
+      pose,
+      elapsedMs: 0,
+      durationMs,
+      fromX: opts.fromX ?? visual.heroVisualX,
+      toX: opts.toX ?? getTileCenterX(match.heroTile),
+      dir: opts.dir ?? match.heroFacing,
+      jumpHeight: opts.jumpHeight ?? 0,
+      weaponType: opts.weaponType ?? match.heroId
+    };
+  }
+
+  function setEnemyPose(pose, durationMs, opts = {}) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    visual.enemyAnim = {
+      pose,
+      elapsedMs: 0,
+      durationMs,
+      fromX: opts.fromX ?? visual.enemyVisualX,
+      toX: opts.toX ?? getTileCenterX(match.enemyTile),
+      dir: opts.dir ?? match.enemyFacing,
+      jumpHeight: opts.jumpHeight ?? 0,
+      weaponType: opts.weaponType ?? getCurrentWave().id
+    };
   }
 
   function pushBounded(arr, limit, item) {
@@ -976,8 +1057,8 @@
       dir,
       color,
       radius,
-      lifeMs: 240,
-      maxLifeMs: 240
+      lifeMs: 250,
+      maxLifeMs: 250
     });
   }
 
@@ -1005,8 +1086,36 @@
       y,
       color,
       size,
-      lifeMs: 220,
-      maxLifeMs: 220
+      lifeMs: 200,
+      maxLifeMs: 200
+    });
+  }
+
+  function spawnBreathBeam(fromX, toX, y, color) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    pushBounded(visual.breathBeams, 6, {
+      fromX,
+      toX,
+      y,
+      color,
+      lifeMs: 280,
+      maxLifeMs: 280
+    });
+  }
+
+  function spawnMeteor(targetX, color = "#f43f5e") {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    pushBounded(visual.meteors, 12, {
+      targetX,
+      startY: 22,
+      endY: 184,
+      color,
+      lifeMs: 250,
+      maxLifeMs: 250
     });
   }
 
@@ -1020,8 +1129,8 @@
       y,
       facing,
       color,
-      lifeMs: 260,
-      maxLifeMs: 260
+      lifeMs: 270,
+      maxLifeMs: 270
     });
   }
 
@@ -1083,32 +1192,7 @@
   const battleCtx = dom.battleCanvas.getContext("2d");
 
   function drawPixelSprite(ctx, spriteId, originX, originY, pixelSize, flipX = false, flashWhite = false) {
-    const grid = PIXEL_GRIDS[spriteId];
-    const palette = PIXEL_PALETTES[spriteId];
-    if (!grid || !palette) {
-      return;
-    }
-    for (let r = 0; r < grid.length; r += 1) {
-      const row = grid[r];
-      for (let c = 0; c < row.length; c += 1) {
-        const key = row[c];
-        if (key === ".") {
-          continue;
-        }
-        const color = flashWhite ? "#ffffff" : palette[key];
-        if (!color) {
-          continue;
-        }
-        const drawCol = flipX ? row.length - 1 - c : c;
-        ctx.fillStyle = color;
-        ctx.fillRect(
-          Math.round(originX + drawCol * pixelSize),
-          Math.round(originY + r * pixelSize),
-          pixelSize,
-          pixelSize
-        );
-      }
-    }
+    drawPixelSpriteWithStride(ctx, spriteId, originX, originY, pixelSize, flipX, flashWhite, 0);
   }
 
   function renderHeaderMascot() {
@@ -1291,8 +1375,9 @@
 
   function applyKnockbackToEnemy(pushDir, steps, turnNotes) {
     if (steps <= 0 || match.enemyHp <= 0) {
-      return;
+      return { moved: false, hitWall: false, wallDmg: 0 };
     }
+    const startTile = match.enemyTile;
     let hitWall = false;
     for (let s = 0; s < steps; s += 1) {
       const nextTile = match.enemyTile + pushDir;
@@ -1312,27 +1397,24 @@
       }
     }
 
+    let wallDmg = 0;
     if (hitWall) {
-      const wallDmg = GAME_CONFIG.wallSlamBonusDmg;
+      wallDmg = GAME_CONFIG.wallSlamBonusDmg;
       match.enemyHp = Math.max(0, match.enemyHp - wallDmg);
       match.enemyStunned = true;
       match.score += wallDmg * 5;
       turnNotes.push(`벽 충돌! +${wallDmg} 추가 피해 & 기절`);
-      SoundEngine.triggerEventSound("wallSlam");
-      const ex = getTileCenterX(match.enemyTile);
-      spawnShockwave(ex, 152, "#f43f5e", 52);
-      spawnSparks(ex, 150, -pushDir, 12, "#facc15", 1.2);
-      spawnFloatingText(`벽 충돌 -${wallDmg}!`, ex, 92, "#f43f5e", true);
-      if (!persisted.settings.reduceMotion) {
-        visual.shakeMs = 200;
-        visual.shakeAmp = 5;
-      }
     }
+    return {
+      moved: match.enemyTile !== startTile,
+      hitWall,
+      wallDmg
+    };
   }
 
   function checkWaveAdvanceOrVictory(hero, turnNotes) {
     if (match.enemyHp > 0) {
-      return false;
+      return { ended: false, waveAdvanced: false };
     }
 
     const clearedWave = getCurrentWave();
@@ -1341,7 +1423,7 @@
     if (match.waveIndex >= WAVES.length - 1) {
       match.enemyHp = 0;
       finishMatch("VICTORY", `Wave 3 보스 격파 (남은 체력 ${match.heroHp})`);
-      return true;
+      return { ended: true, waveAdvanced: false };
     }
 
     match.waveIndex += 1;
@@ -1351,18 +1433,13 @@
     match.enemyPatternIndex = 0;
     match.enemyStunned = false;
     match.backstabReady = false;
-    // 다음 웨이브 적은 영웅 반대편 원거리 타일에 출현
     match.enemyTile = match.heroTile <= 3 ? GAME_CONFIG.tileCount - 1 : 0;
     match.enemyFacing = match.heroTile >= match.enemyTile ? 1 : -1;
-    if (!persisted.settings.reduceMotion) {
-      visual.enemyVisualX = getTileCenterX(match.enemyTile);
-    }
 
     const healed = Math.min(hero.maxHp - match.heroHp, GAME_CONFIG.waveClearHeal);
     match.heroHp += healed;
     turnNotes.push(`Wave ${clearedWave.waveNumber} 돌파(+${healed} HP)! [${nextWave.name}] 등장!`);
-    spawnShockwave(getTileCenterX(match.enemyTile), 152, "#38bdf8", 64);
-    return false;
+    return { ended: false, waveAdvanced: true };
   }
 
   function executePlayerAction(actionType) {
@@ -1373,6 +1450,9 @@
     if (match.phase === "READY") {
       match = createFreshMatchState("PLAYING");
       clearVisualEffectsImmediately();
+    } else {
+      // 이전 턴의 미완료 중간 애니메이션·표시 HP를 즉시 정산해 연속 입력 1:1 정합성 보장 (T02-C12)
+      flushVisualTimeline();
     }
 
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
@@ -1380,6 +1460,9 @@
     const pattern = getCurrentPattern();
     const currentDangerSnapshot = [...match.dangerTiles];
     const heroStartTile = match.heroTile;
+    const enemyStartTile = match.enemyTile;
+    const preEnemyHp = match.enemyHp;
+    const preHeroHp = match.heroHp;
 
     // 핵심 조작 1회 = 행동 반영 횟수 정확히 +1 (T02-C06, C12)
     match.actionCount += 1;
@@ -1388,6 +1471,8 @@
     let playerGuarding = false;
     let brokeCharge = false;
     let dodgedByUlt = false;
+    let beat1WaveAdvanced = false;
+    let beat1Ended = false;
     const turnNotes = [];
 
     const dirToEnemy = match.enemyTile >= match.heroTile ? 1 : -1;
@@ -1401,43 +1486,58 @@
       match.score += 10;
 
       if (targetTile === match.enemyTile) {
-        // 적 너머 반대편으로 교차 대시 (Cross-Dash)
         const crossTile = match.enemyTile + moveDir;
         if (crossTile >= 0 && crossTile < GAME_CONFIG.tileCount) {
-          spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, moveDir, hero.slashColor);
-          spawnAfterimage(hero.id, getTileCenterX(match.enemyTile) - 36, 114, moveDir, hero.slashColor);
           match.heroTile = crossTile;
-          match.heroFacing = -moveDir; // 착지 후 적 등 뒤를 바라봄
+          match.heroFacing = -moveDir;
           match.backstabReady = true;
           turnNotes.push(`교차 대시! 적 등 뒤(${crossTile + 1}번 칸) 착지 · 급습 준비`);
+
+          const fromX = getTileCenterX(heroStartTile);
+          const toX = getTileCenterX(crossTile);
+          setHeroPose("dash", 260, { fromX, toX, dir: moveDir, jumpHeight: 36 });
           SoundEngine.triggerEventSound("dash");
-          spawnSparks(getTileCenterX(crossTile), 165, -moveDir, 8, hero.slashColor, 0.9);
-          spawnFloatingText("교차 대시!", getTileCenterX(crossTile), 102, "#38bdf8", false);
+          [35, 95, 155].forEach((ms, idx) => {
+            scheduleVisual(ms, () => {
+              const p = (idx + 1) / 4;
+              const midX = fromX + (toX - fromX) * p - 36;
+              const midY = 122 - Math.sin(p * Math.PI) * 36;
+              spawnAfterimage(hero.id, midX, midY, moveDir, hero.slashColor);
+            });
+          });
+          scheduleVisual(220, () => {
+            spawnSparks(toX, 176, -moveDir, 9, hero.slashColor, 0.95);
+            spawnFloatingText("교차 대시!", toX, 102, "#38bdf8", false);
+          });
         } else {
-          // 적이 벽 끝에 붙어 있어 넘을 수 없을 때는 제자리 페인트 스텝 + MP+1
           turnNotes.push(`벽 끝 압박 스텝 (마나 +1)`);
+          const hx = getTileCenterX(heroStartTile);
+          setHeroPose("move", 190, { fromX: hx, toX: hx, dir: moveDir, jumpHeight: 11 });
           SoundEngine.triggerEventSound("step");
-          spawnSparks(getTileCenterX(match.heroTile), 174, -moveDir, 5, "#cbd5e1", 0.7);
+          scheduleVisual(160, () => spawnSparks(hx, 178, -moveDir, 5, "#cbd5e1", 0.7));
         }
       } else if (targetTile >= 0 && targetTile < GAME_CONFIG.tileCount) {
-        spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, moveDir, "#93c5fd");
         match.heroTile = targetTile;
         turnNotes.push(`${moveDir > 0 ? "우측" : "좌측"} 이동(${targetTile + 1}번 칸 · MP +1)`);
+        const fromX = getTileCenterX(heroStartTile);
+        const toX = getTileCenterX(targetTile);
+        setHeroPose("move", 220, { fromX, toX, dir: moveDir, jumpHeight: 18 });
         SoundEngine.triggerEventSound("step");
-        spawnSparks(getTileCenterX(targetTile), 180, -moveDir, 5, "#cbd5e1", 0.65);
+        scheduleVisual(60, () => spawnAfterimage(hero.id, fromX - 36, 122, moveDir, "#93c5fd"));
+        scheduleVisual(190, () => spawnSparks(toX, 180, -moveDir, 6, "#cbd5e1", 0.7));
       } else {
         turnNotes.push(`벽 끝 기세 정돈(${match.heroTile + 1}번 칸 · MP +1)`);
+        const hx = getTileCenterX(heroStartTile);
+        setHeroPose("move", 180, { fromX: hx, toX: hx, dir: moveDir, jumpHeight: 10 });
         SoundEngine.triggerEventSound("step");
-        spawnSparks(getTileCenterX(match.heroTile), 178, -moveDir, 5, "#cbd5e1", 0.65);
+        scheduleVisual(150, () => spawnSparks(hx, 178, -moveDir, 5, "#cbd5e1", 0.65));
       }
     } else if (actionType === "attack") {
       match.heroFacing = dirToEnemy;
 
-      // 거리가 2칸 이상이면 자동으로 최대 1칸 적 방향으로 돌진 후 베기
       if (dist > 1) {
         const dashTile = match.heroTile + dirToEnemy;
         if (dashTile !== match.enemyTile && dashTile >= 0 && dashTile < GAME_CONFIG.tileCount) {
-          spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, dirToEnemy, hero.slashColor);
           match.heroTile = dashTile;
         }
       }
@@ -1445,7 +1545,7 @@
       const newDist = Math.abs(match.enemyTile - match.heroTile);
       let dmg = hero.attackDmg;
       if (newDist > 1) {
-        dmg = Math.max(8, Math.round(dmg * 0.85)); // 원거리 검기 파동 보정
+        dmg = Math.max(8, Math.round(dmg * 0.85));
       }
 
       const isBackstab = match.backstabReady;
@@ -1466,24 +1566,32 @@
       }
 
       match.enemyHp = Math.max(0, match.enemyHp - dmg);
+      const hpAfterBeat1 = match.enemyHp;
       match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
       match.score += dmg * 3 + (isBackstab ? 25 : 0);
 
-      const ex = getTileCenterX(match.enemyTile);
-      const hx = getTileCenterX(match.heroTile);
-      if (!persisted.settings.reduceMotion) {
-        visual.heroLungeOffsetX = dirToEnemy * 22;
+      const fromX = getTileCenterX(heroStartTile);
+      const toX = getTileCenterX(match.heroTile);
+      const ex = getTileCenterX(enemyStartTile);
+      setHeroPose("attack", 300, { fromX, toX, dir: dirToEnemy, jumpHeight: heroStartTile !== match.heroTile ? 14 : 0, weaponType: hero.id });
+      if (heroStartTile !== match.heroTile) {
+        scheduleVisual(50, () => spawnAfterimage(hero.id, fromX - 36, 122, dirToEnemy, hero.slashColor));
+      }
+      scheduleVisual(120, () => {
+        visual.displayEnemyHp = hpAfterBeat1;
         visual.enemyHitFlashMs = 150;
         visual.shakeMs = 130;
-        visual.shakeAmp = isBackstab ? 4 : 2.5;
-      }
-      if (newDist > 1) {
-        spawnProjectile(hx, ex, 152, hero.slashColor, 14);
-      }
-      spawnSlashArc(ex - dirToEnemy * 10, 152, dirToEnemy, hero.slashColor, 42);
-      spawnSparks(ex, 150, dirToEnemy, isBackstab ? 13 : 9, "#facc15", 1.1);
-      spawnFloatingText(isBackstab ? `급습 -${dmg}!` : `-${dmg}`, ex, 106, isBackstab ? "#facc15" : "#ffffff", isBackstab);
-      SoundEngine.triggerEventSound("slash");
+        visual.shakeAmp = isBackstab ? 4.5 : 2.8;
+        if (newDist > 1) {
+          spawnProjectile(toX, ex, 152, hero.slashColor, 14);
+        }
+        spawnSlashArc(ex - dirToEnemy * 8, 150, dirToEnemy, hero.slashColor, 46);
+        spawnSlashArc(ex - dirToEnemy * 14, 150, dirToEnemy, "#ffffff", 34);
+        spawnSparks(ex, 148, dirToEnemy, isBackstab ? 14 : 10, "#facc15", 1.15);
+        spawnFloatingText(isBackstab ? `급습 -${dmg}!` : `-${dmg}`, ex, 102, isBackstab ? "#facc15" : "#ffffff", isBackstab);
+        setEnemyPose("hurt", 200, { fromX: ex, toX: ex, dir: dirToEnemy, weaponType: wave.id });
+        SoundEngine.triggerEventSound("slash");
+      });
     } else if (actionType === "skill") {
       match.heroFacing = dirToEnemy;
       if (match.heroMp >= GAME_CONFIG.skillCost) {
@@ -1499,6 +1607,7 @@
         }
 
         match.enemyHp = Math.max(0, match.enemyHp - dmg);
+        const hpAfterSkillHit = match.enemyHp;
         match.score += dmg * 3 + 20;
 
         let healMsg = "";
@@ -1508,47 +1617,78 @@
           if (healed > 0) healMsg = ` · +${healed} HP`;
         }
 
-        const hx = getTileCenterX(match.heroTile);
-        const ex = getTileCenterX(match.enemyTile);
-
         if (hero.id === "cat") {
-          // 고양이는 스킬로 적 뒤로 관통 돌진까지 수행
           const behindEnemy = match.enemyTile + dirToEnemy;
-          spawnAfterimage(hero.id, hx - 36, 122, dirToEnemy, hero.projColor);
           if (behindEnemy >= 0 && behindEnemy < GAME_CONFIG.tileCount) {
             match.heroTile = behindEnemy;
             match.heroFacing = -dirToEnemy;
           }
-        } else {
-          spawnProjectile(hx, ex, 150, hero.projColor, 18);
         }
-
-        if (!persisted.settings.reduceMotion) {
-          visual.heroLungeOffsetX = dirToEnemy * 24;
-          visual.enemyHitFlashMs = 170;
-          visual.shakeMs = 150;
-          visual.shakeAmp = 3.5;
-        }
-        spawnSlashArc(ex, 152, dirToEnemy, hero.projColor, 48);
-        spawnShockwave(ex, 152, hero.projColor, 44);
-        spawnSparks(ex, 148, dirToEnemy, 12, hero.projColor, 1.15);
-        spawnFloatingText(`${hero.skillName} -${dmg}`, ex, 102, hero.projColor, true);
-        SoundEngine.triggerEventSound("skill");
 
         turnNotes.push(`[${hero.skillName}] ${dmg} 관통 피해 + 넉백${healMsg}`);
+        const kb = applyKnockbackToEnemy(dirToEnemy, 1, turnNotes);
+        const hpAfterWallSlam = match.enemyHp;
 
-        // 1칸 넉백 (벽 충돌 시 추가 피해 & 기절!)
-        applyKnockbackToEnemy(dirToEnemy, 1, turnNotes);
+        const fromX = getTileCenterX(heroStartTile);
+        const toX = getTileCenterX(match.heroTile);
+        const preEx = getTileCenterX(enemyStartTile);
+        const postEx = getTileCenterX(match.enemyTile);
+
+        setHeroPose("skill", 340, {
+          fromX,
+          toX,
+          dir: dirToEnemy,
+          jumpHeight: hero.id === "cat" ? 28 : 10,
+          weaponType: hero.id
+        });
+        scheduleVisual(70, () => {
+          if (hero.id === "cat") {
+            spawnAfterimage(hero.id, fromX - 36, 122, dirToEnemy, hero.projColor);
+            spawnAfterimage(hero.id, preEx - 36, 110, dirToEnemy, hero.projColor);
+          } else {
+            spawnProjectile(toX, preEx, 148, hero.projColor, 18);
+          }
+          SoundEngine.triggerEventSound("skill");
+        });
+        scheduleVisual(150, () => {
+          visual.displayEnemyHp = hpAfterSkillHit;
+          visual.displayHeroHp = match.heroHp;
+          visual.enemyHitFlashMs = 170;
+          visual.shakeMs = 150;
+          visual.shakeAmp = 3.8;
+          spawnSlashArc(preEx, 150, dirToEnemy, hero.projColor, 50);
+          spawnShockwave(preEx, 150, hero.projColor, 46);
+          spawnSparks(preEx, 146, dirToEnemy, 13, hero.projColor, 1.15);
+          spawnFloatingText(`${hero.skillName} -${dmg}`, preEx, 98, hero.projColor, true);
+          if (kb.moved) {
+            setEnemyPose("knockback", 210, { fromX: preEx, toX: postEx, dir: dirToEnemy, jumpHeight: 16, weaponType: wave.id });
+          } else {
+            setEnemyPose("hurt", 210, { fromX: preEx, toX: preEx, dir: dirToEnemy, weaponType: wave.id });
+          }
+        });
+        if (kb.hitWall) {
+          scheduleVisual(235, () => {
+            visual.displayEnemyHp = hpAfterWallSlam;
+            visual.shakeMs = 200;
+            visual.shakeAmp = 5.5;
+            spawnShockwave(postEx, 150, "#f43f5e", 56);
+            spawnSparks(postEx, 148, -dirToEnemy, 14, "#facc15", 1.25);
+            spawnFloatingText(`벽 충돌 -${kb.wallDmg}!`, postEx, 86, "#f43f5e", true);
+            SoundEngine.triggerEventSound("wallSlam");
+          });
+        }
       } else {
-        // 마나 부족 시 전술 마나 충전(+2 MP)으로 헛클릭 방지
         const prevMp = match.heroMp;
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 2);
         const gained = match.heroMp - prevMp;
         match.score += 12;
         const hx = getTileCenterX(match.heroTile);
-        spawnShockwave(hx, 156, "#38bdf8", 38);
-        spawnFloatingText(`MP +${gained}`, hx, 108, "#38bdf8", false);
-        SoundEngine.triggerEventSound("focus");
+        setHeroPose("guard", 250, { fromX: hx, toX: hx, dir: dirToEnemy, weaponType: hero.id });
+        scheduleVisual(80, () => {
+          spawnShockwave(hx, 154, "#38bdf8", 40);
+          spawnFloatingText(`마나 충전 +${gained}`, hx, 106, "#38bdf8", false);
+          SoundEngine.triggerEventSound("focus");
+        });
         turnNotes.push(`마나 충전(+${gained} MP → 스킬 준비 완료)`);
       }
     } else if (actionType === "guard") {
@@ -1561,13 +1701,18 @@
       match.heroHp += healed;
       match.score += 14;
 
-      if (!persisted.settings.reduceMotion) {
-        visual.heroGuardMs = 280;
-      }
       const hx = getTileCenterX(match.heroTile);
-      spawnShockwave(hx, 156, "#22c55e", 40);
-      spawnFloatingText(healed > 0 ? `방어 +${healed}HP` : `방어 +${gained}MP`, hx, 108, "#22c55e", false);
-      SoundEngine.triggerEventSound("focus");
+      setHeroPose("guard", 420, { fromX: hx, toX: hx, dir: dirToEnemy, weaponType: hero.id });
+      if (!persisted.settings.reduceMotion) {
+        visual.heroGuardMs = 520;
+      }
+      scheduleVisual(70, () => {
+        visual.displayHeroHp = match.heroHp;
+        spawnShockwave(hx, 154, "#22c55e", 42);
+        spawnSparks(hx, 142, 0, 8, "#4ade80", 0.75);
+        spawnFloatingText(healed > 0 ? `방어 +${healed}HP` : `방어 +${gained}MP`, hx, 106, "#22c55e", false);
+        SoundEngine.triggerEventSound("focus");
+      });
       turnNotes.push(`방어·집중(피해 -70%, MP +${gained}${healed > 0 ? `, +${healed} HP` : ""})`);
     } else if (actionType === "ultimate") {
       match.heroFacing = dirToEnemy;
@@ -1583,41 +1728,68 @@
           brokeCharge = true;
         }
         match.enemyHp = Math.max(0, match.enemyHp - ultDmg);
+        const hpAfterUlt = match.enemyHp;
         match.score += ultDmg * 4 + 40;
 
-        const hx = getTileCenterX(match.heroTile);
-        const ex = getTileCenterX(match.enemyTile);
-        if (!persisted.settings.reduceMotion) {
-          visual.heroLungeOffsetX = dirToEnemy * 28;
-          visual.enemyHitFlashMs = 220;
-          visual.screenFlashMs = 240;
-          visual.screenFlashColor = hero.slashColor;
+        turnNotes.push(`필살기 [${hero.ultName}]! ${ultDmg} 폭발 피해${brokeCharge ? " + 차징 파쇄" : ""}`);
+        const kb = applyKnockbackToEnemy(dirToEnemy, 2, turnNotes);
+        const hpAfterWallSlam = match.enemyHp;
+
+        const hx = getTileCenterX(heroStartTile);
+        const preEx = getTileCenterX(enemyStartTile);
+        const postEx = getTileCenterX(match.enemyTile);
+
+        setHeroPose("ultimate", 460, { fromX: hx, toX: hx, dir: dirToEnemy, jumpHeight: 28, weaponType: hero.id });
+        scheduleVisual(10, () => {
+          visual.screenFlashMs = 150;
+          spawnShockwave(hx, 144, "#facc15", 48);
+        });
+        scheduleVisual(170, () => {
+          visual.displayEnemyHp = hpAfterUlt;
+          visual.enemyHitFlashMs = 230;
+          visual.screenFlashMs = 220;
           visual.shakeMs = 240;
           visual.shakeAmp = 6;
+          spawnBreathBeam(hx, preEx, 148, hero.slashColor);
+          spawnProjectile(hx, preEx, 148, "#facc15", 24);
+          spawnSlashArc(preEx, 148, dirToEnemy, "#facc15", 60);
+          spawnSlashArc(preEx, 148, -dirToEnemy, hero.slashColor, 52);
+          spawnShockwave(preEx, 150, "#facc15", 74);
+          spawnSparks(preEx, 148, dirToEnemy, 18, "#facc15", 1.35);
+          spawnFloatingText(`${hero.ultName} -${ultDmg}!`, preEx, 86, "#facc15", true);
+          SoundEngine.triggerEventSound("ultimate");
+          if (kb.moved) {
+            setEnemyPose("knockback", 230, { fromX: preEx, toX: postEx, dir: dirToEnemy, jumpHeight: 22, weaponType: wave.id });
+          } else {
+            setEnemyPose("hurt", 230, { fromX: preEx, toX: preEx, dir: dirToEnemy, weaponType: wave.id });
+          }
+        });
+        if (kb.hitWall) {
+          scheduleVisual(270, () => {
+            visual.displayEnemyHp = hpAfterWallSlam;
+            visual.shakeMs = 210;
+            visual.shakeAmp = 6;
+            spawnShockwave(postEx, 150, "#f43f5e", 60);
+            spawnSparks(postEx, 148, -dirToEnemy, 16, "#facc15", 1.3);
+            spawnFloatingText(`벽 충돌 -${kb.wallDmg}!`, postEx, 76, "#f43f5e", true);
+            SoundEngine.triggerEventSound("wallSlam");
+          });
         }
-        spawnProjectile(hx, ex, 148, "#facc15", 24);
-        spawnSlashArc(ex, 148, dirToEnemy, "#facc15", 60);
-        spawnSlashArc(ex, 148, -dirToEnemy, hero.slashColor, 54);
-        spawnShockwave(ex, 152, "#facc15", 72);
-        spawnSparks(ex, 148, dirToEnemy, 18, "#facc15", 1.35);
-        spawnFloatingText(`${hero.ultName} -${ultDmg}!`, ex, 88, "#facc15", true);
-        SoundEngine.triggerEventSound("ultimate");
-
-        turnNotes.push(`필살기 [${hero.ultName}]! ${ultDmg} 폭발 피해${brokeCharge ? " + 차징 파쇄" : ""}`);
-        applyKnockbackToEnemy(dirToEnemy, 2, turnNotes);
       } else {
-        // 4 MP 미만 시 긴급 백스텝 회피 (+1 MP)
         dodgedByUlt = true;
         const backDir = -dirToEnemy;
         const safeTile = Math.max(0, Math.min(GAME_CONFIG.tileCount - 1, match.heroTile + backDir));
         if (safeTile !== match.enemyTile) {
-          spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, backDir, "#93c5fd");
           match.heroTile = safeTile;
         }
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
         match.score += 12;
+        const fromX = getTileCenterX(heroStartTile);
+        const toX = getTileCenterX(match.heroTile);
+        setHeroPose("dash", 240, { fromX, toX, dir: backDir, jumpHeight: 22 });
         SoundEngine.triggerEventSound("dash");
-        spawnFloatingText("긴급 백스텝!", getTileCenterX(match.heroTile), 106, "#38bdf8", false);
+        scheduleVisual(50, () => spawnAfterimage(hero.id, fromX - 36, 122, backDir, "#93c5fd"));
+        scheduleVisual(180, () => spawnFloatingText("긴급 백스텝!", toX, 106, "#38bdf8", false));
         turnNotes.push(`긴급 회피(${match.heroTile + 1}번 칸 이동 · MP +1)`);
       }
     } else {
@@ -1625,100 +1797,235 @@
     }
 
     // 1) 적 처치 시 다음 웨이브 또는 최종 승리 전환
-    if (checkWaveAdvanceOrVictory(hero, turnNotes)) {
+    const waveOutcome = checkWaveAdvanceOrVictory(hero, turnNotes);
+    beat1Ended = waveOutcome.ended;
+    beat1WaveAdvanced = waveOutcome.waveAdvanced;
+
+    if (beat1WaveAdvanced) {
+      // Beat 1 동안 기존 몬스터 사망 연출을 유지한 뒤 250ms에 새 웨이브 몬스터 소환
+      if (!persisted.settings.reduceMotion) {
+        visual.enemySpriteIdOverride = wave.id;
+        visual.displayEnemyMaxHp = wave.maxHp;
+        const newWaveTileX = getTileCenterX(match.enemyTile);
+        const newWaveHp = match.enemyHp;
+        const heroHealedHp = match.heroHp;
+        scheduleVisual(260, () => {
+          visual.enemySpriteIdOverride = null;
+          visual.displayEnemyMaxHp = null;
+          visual.enemyVisualX = newWaveTileX;
+          visual.displayEnemyHp = newWaveHp;
+          visual.lagEnemyHp = newWaveHp;
+          visual.displayHeroHp = heroHealedHp;
+          setEnemyPose("move", 220, { fromX: newWaveTileX, toX: newWaveTileX, dir: match.enemyFacing, jumpHeight: 24 });
+          spawnShockwave(newWaveTileX, 152, "#38bdf8", 68);
+        });
+      }
+      match.turn += 1;
+      refreshEnemyTelegraph();
+      match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
+      syncAllUI();
       return true;
     }
 
-    // 2) 적 턴 응수 처리 (웨이브가 바뀌지 않은 경우)
-    const sameWave = getCurrentWave().waveNumber === wave.waveNumber;
-    if (sameWave) {
-      if (brokeCharge) {
-        match.enemyStunned = true;
-        match.enemyPatternIndex += 1;
-      } else if (pattern.type === "stunned") {
-        match.enemyStunned = false;
-        turnNotes.push(`${wave.name} 기절 회복`);
-        match.enemyPatternIndex += 1;
-      } else if (pattern.type === "charge") {
-        turnNotes.push(`${wave.name} 강공격 에너지 충전 완료!`);
-        match.enemyPatternIndex += 1;
-      } else {
-        const heroStillInDanger = currentDangerSnapshot.includes(match.heroTile);
-        const scaledDmg = getScaledPatternDmg(pattern);
+    if (beat1Ended) {
+      return true;
+    }
 
-        if (pattern.type === "guard" && (actionType === "attack" || actionType === "skill")) {
-          // 방패 경계 중인 적을 근접 타격 시 반격 소폭 피해
-          let recoil = scaledDmg;
-          if (playerGuarding) recoil = Math.max(1, Math.round(recoil * 0.3));
-          match.heroHp = Math.max(0, match.heroHp - recoil);
-          if (!persisted.settings.reduceMotion) {
-            visual.heroHitFlashMs = 120;
+    // 2) Beat 2: 적 턴 응수 처리 (t = 280ms ~ 540ms 순차 연출)
+    const enemyPostBeat1Tile = match.enemyTile;
+    let enemyChasedFromX = null;
+    let enemyChasedToX = null;
+    let enemyChasedDir = -1;
+
+    if (brokeCharge) {
+      match.enemyStunned = true;
+      match.enemyPatternIndex += 1;
+    } else if (pattern.type === "stunned") {
+      match.enemyStunned = false;
+      turnNotes.push(`${wave.name} 기절 회복`);
+      match.enemyPatternIndex += 1;
+    } else if (pattern.type === "charge") {
+      turnNotes.push(`${wave.name} 강공격 에너지 충전 완료!`);
+      const ex = getTileCenterX(match.enemyTile);
+      scheduleVisual(270, () => {
+        setEnemyPose("guard", 220, { fromX: ex, toX: ex, dir: match.enemyFacing, weaponType: wave.id });
+        spawnShockwave(ex, 146, "#facc15", 46);
+      });
+      match.enemyPatternIndex += 1;
+    } else {
+      const heroStillInDanger = currentDangerSnapshot.includes(match.heroTile);
+      const scaledDmg = getScaledPatternDmg(pattern);
+      const hx = getTileCenterX(match.heroTile);
+      const ex = getTileCenterX(match.enemyTile);
+      const enemyAtkDir = match.heroTile >= match.enemyTile ? 1 : -1;
+
+      if (pattern.type === "guard" && (actionType === "attack" || actionType === "skill")) {
+        let recoil = scaledDmg;
+        if (playerGuarding) recoil = Math.max(1, Math.round(recoil * 0.3));
+        match.heroHp = Math.max(0, match.heroHp - recoil);
+        const heroHpAfterRecoil = match.heroHp;
+        turnNotes.push(`${wave.name} 방패 반격(${recoil} 피해)`);
+
+        scheduleVisual(280, () => {
+          setEnemyPose("guard", 210, { fromX: ex, toX: ex, dir: enemyAtkDir, weaponType: wave.id });
+          spawnShockwave(ex, 150, "#f59e0b", 38);
+        });
+        scheduleVisual(350, () => {
+          visual.displayHeroHp = heroHpAfterRecoil;
+          visual.heroHitFlashMs = 120;
+          setHeroPose("hurt", 190, { fromX: hx, toX: hx, dir: enemyAtkDir });
+          spawnFloatingText(`반격 -${recoil}`, hx, 110, "#fb7185", false);
+          SoundEngine.triggerEventSound("enemyHit");
+        });
+      } else if (heroStillInDanger && scaledDmg > 0) {
+        let incoming = scaledDmg;
+        let parryTriggered = false;
+        let parryCounterDmg = 0;
+        let enemyHpAfterParry = match.enemyHp;
+        let parryOutcome = { ended: false, waveAdvanced: false };
+
+        if (playerGuarding) {
+          incoming = Math.max(1, Math.round(incoming * (1 - GAME_CONFIG.guardDamageReduction)));
+          if (dist <= 1) {
+            parryTriggered = true;
+            parryCounterDmg = hero.guardReflectDmg;
+            match.enemyHp = Math.max(0, match.enemyHp - parryCounterDmg);
+            enemyHpAfterParry = match.enemyHp;
+            match.score += parryCounterDmg * 4 + 18;
+            turnNotes.push(`패링 반격(${parryCounterDmg} 피해)`);
+            parryOutcome = checkWaveAdvanceOrVictory(hero, turnNotes);
           }
-          spawnFloatingText(`반격 -${recoil}`, getTileCenterX(match.heroTile), 112, "#fb7185", false);
-          turnNotes.push(`${wave.name} 방패 반격(${recoil} 피해)`);
-        } else if (heroStillInDanger && scaledDmg > 0) {
-          let incoming = scaledDmg;
-          if (playerGuarding) {
-            incoming = Math.max(1, Math.round(incoming * (1 - GAME_CONFIG.guardDamageReduction)));
-            // 방어 상태에서 근접 피격 시 추가 반격 검기!
-            if (dist <= 1) {
-              const counterDmg = hero.guardReflectDmg;
-              match.enemyHp = Math.max(0, match.enemyHp - counterDmg);
-              match.score += counterDmg * 4 + 18;
-              const ex = getTileCenterX(match.enemyTile);
-              spawnSlashArc(ex, 152, dirToEnemy, "#38bdf8", 40);
-              spawnFloatingText(`패링 -${counterDmg}!`, ex, 98, "#38bdf8", true);
-              SoundEngine.triggerEventSound("parry");
-              turnNotes.push(`패링 반격(${counterDmg} 피해)`);
-              if (checkWaveAdvanceOrVictory(hero, turnNotes)) {
-                return true;
-              }
+        }
+
+        match.heroHp = Math.max(0, match.heroHp - incoming);
+        const heroHpAfterEnemyAtk = match.heroHp;
+        turnNotes.push(`${wave.name} 피격(${incoming} 피해)`);
+
+        scheduleVisual(280, () => {
+          setEnemyPose(pattern.type === "breath" || pattern.isMeteor ? "skill" : "attack", 260, {
+            fromX: ex,
+            toX: ex,
+            dir: enemyAtkDir,
+            weaponType: wave.id
+          });
+          if (pattern.type === "breath") {
+            spawnBreathBeam(ex, hx, 148, "#f43f5e");
+          } else if (pattern.isMeteor) {
+            currentDangerSnapshot.forEach((tileIdx) => spawnMeteor(getTileCenterX(tileIdx), "#f43f5e"));
+          } else if (pattern.type === "pierce" || Math.abs(match.enemyTile - match.heroTile) > 1) {
+            spawnProjectile(ex, hx, 148, "#f43f5e", 16);
+          }
+        });
+
+        scheduleVisual(390, () => {
+          visual.displayHeroHp = heroHpAfterEnemyAtk;
+          visual.heroHitFlashMs = 160;
+          visual.shakeMs = playerGuarding ? 100 : 190;
+          visual.shakeAmp = playerGuarding ? 2.5 : 5;
+          spawnSlashArc(hx, 150, enemyAtkDir, "#f43f5e", 44);
+          spawnSparks(hx, 148, enemyAtkDir, 11, "#f43f5e", 1.05);
+          spawnFloatingText(`-${incoming}`, hx, 112, "#ef4444", !playerGuarding);
+
+          if (parryTriggered) {
+            visual.displayEnemyHp = enemyHpAfterParry;
+            visual.enemyHitFlashMs = 150;
+            setHeroPose("parry", 240, { fromX: hx, toX: hx, dir: dirToEnemy, weaponType: hero.id });
+            setEnemyPose("hurt", 190, { fromX: ex, toX: ex, dir: dirToEnemy, weaponType: wave.id });
+            spawnSlashArc(ex, 150, dirToEnemy, "#38bdf8", 44);
+            spawnShockwave(hx + dirToEnemy * 20, 150, "#facc15", 48);
+            spawnFloatingText(`패링 -${parryCounterDmg}!`, ex, 94, "#38bdf8", true);
+            SoundEngine.triggerEventSound("parry");
+          } else {
+            if (!playerGuarding) {
+              setHeroPose("hurt", 210, { fromX: hx, toX: hx, dir: enemyAtkDir });
+              SoundEngine.triggerEventSound("enemyHit");
             }
           }
+        });
 
-          match.heroHp = Math.max(0, match.heroHp - incoming);
-          const hx = getTileCenterX(match.heroTile);
-          const ex = getTileCenterX(match.enemyTile);
+        if (parryOutcome.ended) {
+          return true;
+        }
+        if (parryOutcome.waveAdvanced) {
           if (!persisted.settings.reduceMotion) {
-            visual.enemyLungeOffsetX = (match.heroTile >= match.enemyTile ? 1 : -1) * 20;
-            visual.heroHitFlashMs = 160;
-            visual.shakeMs = playerGuarding ? 90 : 180;
-            visual.shakeAmp = playerGuarding ? 2 : 4.5;
+            visual.enemySpriteIdOverride = wave.id;
+            visual.displayEnemyMaxHp = wave.maxHp;
+            const newTileX = getTileCenterX(match.enemyTile);
+            const newHp = match.enemyHp;
+            const newHeroHp = match.heroHp;
+            scheduleVisual(520, () => {
+              visual.enemySpriteIdOverride = null;
+              visual.displayEnemyMaxHp = null;
+              visual.enemyVisualX = newTileX;
+              visual.displayEnemyHp = newHp;
+              visual.lagEnemyHp = newHp;
+              visual.displayHeroHp = newHeroHp;
+              spawnShockwave(newTileX, 152, "#38bdf8", 68);
+            });
           }
-          if (pattern.type === "breath" || pattern.isMeteor) {
-            spawnProjectile(ex, hx, 150, "#f43f5e", 20);
+          match.turn += 1;
+          refreshEnemyTelegraph();
+          match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
+          syncAllUI();
+          return true;
+        }
+      } else if (scaledDmg > 0) {
+        const movedAway = match.heroTile !== heroStartTile || dodgedByUlt;
+        const missTargetX = currentDangerSnapshot.length > 0 ? getTileCenterX(currentDangerSnapshot[0]) : hx;
+
+        scheduleVisual(280, () => {
+          setEnemyPose(pattern.type === "breath" || pattern.isMeteor ? "skill" : "attack", 240, {
+            fromX: ex,
+            toX: ex,
+            dir: enemyAtkDir,
+            weaponType: wave.id
+          });
+          if (pattern.type === "breath") {
+            spawnBreathBeam(ex, missTargetX, 148, "#f43f5e");
+          } else if (pattern.isMeteor) {
+            currentDangerSnapshot.forEach((tileIdx) => spawnMeteor(getTileCenterX(tileIdx), "#f43f5e"));
           }
-          spawnSlashArc(hx, 152, match.heroTile >= match.enemyTile ? 1 : -1, "#f43f5e", 42);
-          spawnSparks(hx, 152, match.heroTile >= match.enemyTile ? 1 : -1, 10, "#f43f5e", 1.0);
-          spawnFloatingText(`-${incoming}`, hx, 114, "#ef4444", !playerGuarding);
-          if (!playerGuarding) {
-            SoundEngine.triggerEventSound("enemyHit");
-          }
-          turnNotes.push(`${wave.name} 피격(${incoming} 피해)`);
-        } else if (scaledDmg > 0) {
-          // 위험 타일 밖으로 이동·회피 성공!
-          const movedAway = match.heroTile !== heroStartTile || dodgedByUlt;
+        });
+        scheduleVisual(370, () => {
+          spawnSlashArc(missTargetX, 150, enemyAtkDir, "#94a3b8", 38);
           if (movedAway && currentDangerSnapshot.length > 0) {
-            match.score += 30;
-            spawnFloatingText("MISS! 회피 +30", getTileCenterX(match.heroTile), 104, "#22c55e", false);
+            spawnFloatingText("MISS! 회피 +30", hx, 102, "#22c55e", false);
             SoundEngine.triggerEventSound("dodge");
-            turnNotes.push(`위험 타일 회피 성공!(+30점)`);
-          } else {
-            turnNotes.push(`${wave.name} 공격 빗나감`);
           }
-        }
+        });
 
-        // 공격 턴이 끝난 뒤 원거리 적이 거리를 좁히려 1칸 추적 (단, 기절이 아닐 때)
-        if (!match.enemyStunned && Math.abs(match.enemyTile - match.heroTile) > 2 && !pattern.isMeteor) {
-          const stepDir = match.heroTile > match.enemyTile ? 1 : -1;
-          const nextEnemyTile = match.enemyTile + stepDir;
-          if (nextEnemyTile !== match.heroTile && nextEnemyTile >= 0 && nextEnemyTile < GAME_CONFIG.tileCount) {
-            match.enemyTile = nextEnemyTile;
-          }
+        if (movedAway && currentDangerSnapshot.length > 0) {
+          match.score += 30;
+          turnNotes.push(`위험 타일 회피 성공!(+30점)`);
+        } else {
+          turnNotes.push(`${wave.name} 공격 빗나감`);
         }
-
-        match.enemyPatternIndex += 1;
       }
+
+      if (!match.enemyStunned && Math.abs(match.enemyTile - match.heroTile) > 2 && !pattern.isMeteor) {
+        const stepDir = match.heroTile > match.enemyTile ? 1 : -1;
+        const nextEnemyTile = match.enemyTile + stepDir;
+        if (nextEnemyTile !== match.heroTile && nextEnemyTile >= 0 && nextEnemyTile < GAME_CONFIG.tileCount) {
+          enemyChasedFromX = getTileCenterX(enemyPostBeat1Tile);
+          match.enemyTile = nextEnemyTile;
+          enemyChasedToX = getTileCenterX(match.enemyTile);
+          enemyChasedDir = stepDir;
+        }
+      }
+
+      if (enemyChasedFromX !== null) {
+        scheduleVisual(480, () => {
+          setEnemyPose("move", 200, {
+            fromX: enemyChasedFromX,
+            toX: enemyChasedToX,
+            dir: enemyChasedDir,
+            jumpHeight: 16,
+            weaponType: wave.id
+          });
+        });
+      }
+
+      match.enemyPatternIndex += 1;
     }
 
     if (match.heroHp <= 0) {
@@ -1742,6 +2049,7 @@
     if (match.phase !== "PLAYING") {
       return;
     }
+    flushVisualTimeline();
     const wave = getCurrentWave();
     const timeoutDmg = Math.round(wave.timeoutDmg * GAME_CONFIG.enemyAtkMultiplier);
     match.heroHp = Math.max(0, match.heroHp - timeoutDmg);
@@ -1752,10 +2060,15 @@
     refreshEnemyTelegraph();
 
     const hx = getTileCenterX(match.heroTile);
+    const ex = getTileCenterX(match.enemyTile);
+    const atkDir = match.heroTile >= match.enemyTile ? 1 : -1;
     if (!persisted.settings.reduceMotion) {
+      visual.displayHeroHp = match.heroHp;
       visual.heroHitFlashMs = 180;
       visual.shakeMs = 160;
       visual.shakeAmp = 4;
+      setEnemyPose("attack", 240, { fromX: ex, toX: ex, dir: atkDir, weaponType: wave.id });
+      setHeroPose("hurt", 210, { fromX: hx, toX: hx, dir: atkDir });
     }
     spawnFloatingText(`시간초과 -${timeoutDmg}`, hx, 104, "#ef4444", true);
     SoundEngine.triggerEventSound("enemyHit");
@@ -2015,16 +2328,448 @@
   }
 
   /* =========================================================================
-   * 12. 7칸 횡스크롤 캔버스 & 타격 VFX 렌더러
+   * 12. 7칸 횡스크롤 캔버스 · 다중 포즈 · 무기/방패 · 타격 VFX 렌더러
    * ========================================================================= */
-  function drawHpBar(ctx, x, y, w, h, current, max, fillColor) {
+  function drawHpBar(ctx, x, y, w, h, current, lagCurrent, max, fillColor) {
     ctx.fillStyle = "#0f172a";
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
     ctx.fillStyle = "#334155";
     ctx.fillRect(x, y, w, h);
+    if (max > 0 && lagCurrent > current) {
+      const lagRatio = Math.max(0, Math.min(1, lagCurrent / max));
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(x, y, Math.round(w * lagRatio), h);
+    }
     const ratio = max > 0 ? Math.max(0, Math.min(1, current / max)) : 0;
     ctx.fillStyle = fillColor;
     ctx.fillRect(x, y, Math.round(w * ratio), h);
+  }
+
+  function drawPixelSpriteWithStride(ctx, spriteId, originX, originY, pixelSize, flipX, flashWhite, stridePx) {
+    const grid = PIXEL_GRIDS[spriteId];
+    const palette = PIXEL_PALETTES[spriteId];
+    if (!grid || !palette) {
+      return;
+    }
+    for (let r = 0; r < grid.length; r += 1) {
+      const row = grid[r];
+      for (let c = 0; c < row.length; c += 1) {
+        const key = row[c];
+        if (key === ".") {
+          continue;
+        }
+        const color = flashWhite ? "#ffffff" : palette[key];
+        if (!color) {
+          continue;
+        }
+        const drawCol = flipX ? row.length - 1 - c : c;
+        let rowOffsetX = 0;
+        let rowOffsetY = 0;
+        if (stridePx !== 0 && r >= 13) {
+          const isLeftHalf = drawCol < 8;
+          rowOffsetX = isLeftHalf ? stridePx : -stridePx;
+          if (r >= 14) {
+            rowOffsetY = isLeftHalf ? (stridePx > 0 ? -2 : 0) : stridePx > 0 ? 0 : -2;
+          }
+        }
+        ctx.fillStyle = color;
+        ctx.fillRect(
+          Math.round(originX + drawCol * pixelSize + rowOffsetX),
+          Math.round(originY + r * pixelSize + rowOffsetY),
+          pixelSize,
+          pixelSize
+        );
+      }
+    }
+  }
+
+  function drawDragonWings(ctx, centerX, centerY, dir, clockMs, reduce) {
+    const flap = reduce ? 0 : Math.sin(clockMs / 150) * 6;
+    const backDir = -dir;
+    ctx.save();
+    ctx.translate(centerX + backDir * 16, centerY - 12);
+    ctx.fillStyle = "#312e81";
+    ctx.fillRect(backDir * 4 - 10, -14 + flap, 20, 14);
+    ctx.fillStyle = "#4c1d95";
+    ctx.fillRect(backDir * 10 - 12, -22 + flap * 1.2, 22, 12);
+    ctx.fillStyle = "#f43f5e";
+    ctx.fillRect(backDir * 14 - 4, -22 + flap * 1.2, 6, 4);
+    ctx.restore();
+  }
+
+  function computeUnitPoseTransform(anim, unitId, clockMs, reduce, isPaused) {
+    if (reduce) {
+      return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0, swingActive: false };
+    }
+
+    const dir = anim.dir || 1;
+    const pose = anim.pose || "idle";
+    const dur = Math.max(1, anim.durationMs || 1);
+    const p = Math.max(0, Math.min(1, anim.elapsedMs / dur));
+
+    if (pose === "idle") {
+      if (isPaused) {
+        return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0.12 * dir, swingActive: false };
+      }
+      const breath = Math.sin(clockMs / (unitId === "slime" ? 200 : 260));
+      const ampX = unitId === "slime" ? 0.065 : 0.03;
+      const ampY = unitId === "slime" ? 0.07 : 0.04;
+      return {
+        offsetX: 0,
+        offsetY: Math.round(breath * (unitId === "bossDragon" ? 2.5 : 1.5)),
+        scaleX: 1 + breath * ampX,
+        scaleY: 1 - breath * ampY,
+        tiltRad: 0,
+        stridePx: 0,
+        swingAngle: (-0.25 + breath * 0.08) * dir,
+        swingActive: false
+      };
+    }
+
+    if (pose === "move") {
+      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 18);
+      const stride = p < 0.85 ? (Math.floor(p * 4) % 2 === 0 ? 3 : -3) : 0;
+      const squash = p > 0.85 ? 0.12 * ((p - 0.85) / 0.15) : 0;
+      return {
+        offsetX: 0,
+        offsetY: Math.round(hop),
+        scaleX: 1 + squash,
+        scaleY: 1 - squash,
+        tiltRad: 0.12 * dir * Math.sin(p * Math.PI),
+        stridePx: stride,
+        swingAngle: (-0.2 + stride * 0.05) * dir,
+        swingActive: false
+      };
+    }
+
+    if (pose === "dash") {
+      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 34);
+      const stride = Math.floor(p * 6) % 2 === 0 ? 4 : -4;
+      return {
+        offsetX: 0,
+        offsetY: Math.round(hop),
+        scaleX: 1.14,
+        scaleY: 0.88,
+        tiltRad: 0.24 * dir,
+        stridePx: stride,
+        swingAngle: -0.6 * dir,
+        swingActive: false
+      };
+    }
+
+    if (pose === "knockback") {
+      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 16);
+      return {
+        offsetX: 0,
+        offsetY: Math.round(hop),
+        scaleX: 0.92,
+        scaleY: 1.08,
+        tiltRad: -0.22 * dir * Math.sin(p * Math.PI),
+        stridePx: 0,
+        swingAngle: -0.3 * dir,
+        swingActive: false
+      };
+    }
+
+    if (pose === "attack" || pose === "skill") {
+      const lungeMax = pose === "skill" ? 36 : 30;
+      if (p < 0.25) {
+        const w = p / 0.25;
+        return {
+          offsetX: Math.round(-10 * w * dir),
+          offsetY: 2,
+          scaleX: 0.92,
+          scaleY: 1.08,
+          tiltRad: -0.17 * w * dir,
+          stridePx: 0,
+          swingAngle: (-1.75 * w - 0.2) * dir,
+          swingActive: false
+        };
+      }
+      if (p < 0.65) {
+        const s = (p - 0.25) / 0.4;
+        const surge = Math.sin(s * Math.PI * 0.75);
+        return {
+          offsetX: Math.round(lungeMax * surge * dir),
+          offsetY: -Math.round(surge * (anim.jumpHeight || 4)),
+          scaleX: 1.15,
+          scaleY: 0.88,
+          tiltRad: 0.22 * dir,
+          stridePx: 3,
+          swingAngle: (-1.95 + s * 2.75) * dir,
+          swingActive: true
+        };
+      }
+      const r = (p - 0.65) / 0.35;
+      return {
+        offsetX: Math.round(lungeMax * 0.7 * (1 - r) * dir),
+        offsetY: 0,
+        scaleX: 1 + 0.08 * (1 - r),
+        scaleY: 1 - 0.06 * (1 - r),
+        tiltRad: 0.1 * (1 - r) * dir,
+        stridePx: 0,
+        swingAngle: (0.8 * (1 - r) - 0.2 * r) * dir,
+        swingActive: false
+      };
+    }
+
+    if (pose === "ultimate") {
+      if (p < 0.35) {
+        const u = p / 0.35;
+        return {
+          offsetX: Math.round(-12 * u * dir),
+          offsetY: Math.round(-28 * u),
+          scaleX: 0.9,
+          scaleY: 1.12,
+          tiltRad: -0.18 * u * dir,
+          stridePx: 0,
+          swingAngle: -2.1 * dir,
+          swingActive: true
+        };
+      }
+      if (p < 0.72) {
+        const s = (p - 0.35) / 0.37;
+        return {
+          offsetX: Math.round(40 * Math.sin(s * Math.PI * 0.8) * dir),
+          offsetY: Math.round(-28 * (1 - s)),
+          scaleX: 1.2,
+          scaleY: 0.84,
+          tiltRad: 0.28 * dir,
+          stridePx: 4,
+          swingAngle: (-2.1 + s * 3.0) * dir,
+          swingActive: true
+        };
+      }
+      const r = (p - 0.72) / 0.28;
+      return {
+        offsetX: Math.round(24 * (1 - r) * dir),
+        offsetY: 0,
+        scaleX: 1 + 0.1 * (1 - r),
+        scaleY: 1 - 0.08 * (1 - r),
+        tiltRad: 0.12 * (1 - r) * dir,
+        stridePx: 0,
+        swingAngle: 0.6 * (1 - r) * dir,
+        swingActive: false
+      };
+    }
+
+    if (pose === "guard") {
+      return {
+        offsetX: -2 * dir,
+        offsetY: 5,
+        scaleX: 1.11,
+        scaleY: 0.87,
+        tiltRad: -0.06 * dir,
+        stridePx: 0,
+        swingAngle: -0.1 * dir,
+        swingActive: false
+      };
+    }
+
+    if (pose === "parry") {
+      const snap = Math.sin(p * Math.PI);
+      return {
+        offsetX: Math.round(16 * snap * dir),
+        offsetY: -Math.round(6 * snap),
+        scaleX: 1.1,
+        scaleY: 0.92,
+        tiltRad: 0.18 * snap * dir,
+        stridePx: 2,
+        swingAngle: (0.9 - p * 2.2) * dir,
+        swingActive: true
+      };
+    }
+
+    if (pose === "hurt") {
+      const k = Math.sin(p * Math.PI);
+      return {
+        offsetX: Math.round(-16 * k * dir),
+        offsetY: -Math.round(5 * k),
+        scaleX: 0.88,
+        scaleY: 1.1,
+        tiltRad: -0.2 * k * dir,
+        stridePx: 0,
+        swingAngle: -0.4 * dir,
+        swingActive: false
+      };
+    }
+
+    return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0, swingActive: false };
+  }
+
+  function drawWeaponOverlay(ctx, unitId, pivotX, pivotY, dir, swingAngle, swingActive, clockMs) {
+    ctx.save();
+    ctx.translate(pivotX + dir * 14, pivotY + 2);
+    ctx.rotate(swingAngle);
+
+    if (unitId === "otter") {
+      // 산호검
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-3, -28, 8, 28);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-5, -4, 12, 4);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#38bdf8";
+      ctx.fillRect(-2, -26, 6, 22);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillRect(0, -24, 2, 18);
+    } else if (unitId === "cat") {
+      // 번개 단검
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-3, -24, 7, 24);
+      ctx.fillStyle = "#4338ca";
+      ctx.fillRect(-4, -3, 9, 4);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#facc15";
+      ctx.fillRect(-1, -22, 4, 19);
+    } else if (unitId === "slime") {
+      // 프리즘 마력구 (공중 회전)
+      const pulse = Math.sin(clockMs / 150) * 2;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(6, -12 + pulse, 12, 12);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#34d399";
+      ctx.fillRect(8, -10 + pulse, 8, 8);
+      ctx.fillStyle = "#a7f3d0";
+      ctx.fillRect(10, -8 + pulse, 4, 4);
+    } else if (unitId === "dragonKnight") {
+      // 화염 용창
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-2, -34, 6, 38);
+      ctx.fillStyle = "#991b1b";
+      ctx.fillRect(-1, -20, 4, 22);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#fb923c";
+      ctx.fillRect(-3, -32, 8, 12);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-1, -30, 4, 8);
+    } else if (unitId === "goblin") {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-2, -22, 6, 22);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-1, -20, 4, 15);
+    } else if (unitId === "skeleton") {
+      // 긴 해골 창
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-2, -36, 6, 40);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(-1, -22, 4, 24);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#38bdf8";
+      ctx.fillRect(-3, -34, 8, 12);
+    } else if (unitId === "bossDragon") {
+      // 용발톱 검기 섬광
+      if (swingActive) {
+        ctx.fillStyle = "#f43f5e";
+        ctx.fillRect(-4, -26, 10, 22);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-1, -24, 4, 18);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawShieldOverlay(ctx, unitId, centerX, centerY, dir, isHeroBarrier) {
+    ctx.save();
+    const sx = centerX + dir * 26;
+    const sy = centerY + 2;
+
+    if (isHeroBarrier) {
+      // 팔각형 시안 에너지 방벽 돔
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(centerX + dir * 4, centerY, 40, -Math.PI * 0.45, Math.PI * 0.45, dir < 0);
+      ctx.stroke();
+
+      // 전방 픽셀 방패
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(sx - 7, sy - 16, 14, 28);
+      ctx.fillStyle = unitId === "otter" ? "#facc15" : "#38bdf8";
+      ctx.fillRect(sx - 5, sy - 14, 10, 24);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx - 3, sy - 10, 6, 8);
+    } else {
+      // 몬스터 방패
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(sx - 6, sy - 14, 12, 24);
+      ctx.fillStyle = unitId === "goblin" ? "#78350f" : "#1e40af";
+      ctx.fillRect(sx - 4, sy - 12, 8, 20);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(sx - 2, sy - 6, 4, 8);
+    }
+    ctx.restore();
+  }
+
+  function drawAnimatedUnit(ctx, spriteId, baseX, groundY, pixelSize, facing, anim, flashWhite, clockMs, reduce, isPaused, opts = {}) {
+    const tf = computeUnitPoseTransform(anim, spriteId, clockMs, reduce, isPaused);
+    const spritePxW = 16 * pixelSize;
+    const spritePxH = 16 * pixelSize;
+    const centerX = Math.round(baseX + tf.offsetX);
+    const footY = Math.round(groundY + tf.offsetY);
+
+    // 발밑 그림자 (공중 도약 시 그림자 축소)
+    const jumpShrink = Math.max(0.45, 1 - Math.abs(tf.offsetY) / 60);
+    const shadowW = Math.round((spriteId === "bossDragon" ? 64 : 54) * jumpShrink);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.48)";
+    ctx.fillRect(Math.round(baseX + tf.offsetX - shadowW / 2), groundY - 5, shadowW, 7);
+
+    ctx.save();
+    ctx.translate(centerX, footY);
+    if (tf.tiltRad !== 0) {
+      ctx.rotate(tf.tiltRad);
+    }
+    ctx.scale(tf.scaleX, tf.scaleY);
+
+    if (spriteId === "bossDragon") {
+      drawDragonWings(ctx, 0, -spritePxH / 2, facing, clockMs, reduce || isPaused);
+    }
+
+    if (opts.backstabReady) {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-spritePxW / 2 - 3, -spritePxH - 3, spritePxW + 6, spritePxH + 6);
+    }
+
+    drawPixelSpriteWithStride(
+      ctx,
+      spriteId,
+      -spritePxW / 2,
+      -spritePxH,
+      pixelSize,
+      facing < 0,
+      flashWhite,
+      tf.stridePx
+    );
+
+    if (opts.dangerAuraColor) {
+      ctx.strokeStyle = opts.dangerAuraColor;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-spritePxW / 2 - 4, -spritePxH - 4, spritePxW + 8, spritePxH + 8);
+    }
+
+    drawWeaponOverlay(ctx, spriteId, 0, -spritePxH * 0.48, facing, tf.swingAngle, tf.swingActive, clockMs);
+
+    if (opts.showHeroBarrier) {
+      drawShieldOverlay(ctx, spriteId, 0, -spritePxH * 0.48, facing, true);
+    } else if (opts.showEnemyShield) {
+      drawShieldOverlay(ctx, spriteId, 0, -spritePxH * 0.48, facing, false);
+    }
+
+    ctx.restore();
+
+    if (opts.stunned && !reduce) {
+      for (let i = 0; i < 2; i += 1) {
+        const ang = clockMs / 180 + i * Math.PI;
+        const sx = Math.round(centerX + Math.cos(ang) * 20);
+        const sy = Math.round(footY - spritePxH - 12 + Math.sin(ang) * 4);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(sx - 4, sy - 4, 8, 8);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(sx - 3, sy - 3, 6, 6);
+      }
+    } else if (opts.stunned) {
+      ctx.fillStyle = "#facc15";
+      ctx.font = "800 12px Pretendard, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("★ 기절! ★", centerX, footY - spritePxH - 8);
+    }
   }
 
   function renderBattleStage() {
@@ -2035,6 +2780,7 @@
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
     const pattern = getCurrentPattern();
     const reduce = persisted.settings.reduceMotion;
+    const isPaused = match.phase === "PAUSED";
 
     ctx.save();
     ctx.clearRect(0, 0, W, H);
@@ -2056,7 +2802,7 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 좌우 양끝 벽 경계 기둥 (벽 충돌 판정 가시화)
+    // 좌우 양끝 벽 경계 기둥
     [16, W - 36].forEach((wx) => {
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(wx - 2, 24, 24, 174);
@@ -2109,7 +2855,6 @@
       ctx.lineWidth = isDanger || isHeroHere || isEnemyHere ? 2.5 : 1;
       ctx.strokeRect(tx + 0.5, ty + 0.5, BOARD_GEOM.tileW - 1, BOARD_GEOM.tileH - 1);
 
-      // 위험 타일 경고 빗금 및 라벨
       if (isDanger) {
         ctx.fillStyle = "rgba(248, 113, 113, 0.25)";
         ctx.fillRect(tx + 4, ty + 4, BOARD_GEOM.tileW - 8, 8);
@@ -2141,86 +2886,99 @@
       visual.afterimages.forEach((ai) => {
         ctx.save();
         ctx.globalAlpha = Math.max(0.1, (ai.lifeMs / ai.maxLifeMs) * 0.45);
-        drawPixelSprite(ctx, ai.spriteId, ai.x, ai.y, 4.5, ai.facing < 0, false);
+        drawPixelSpriteWithStride(ctx, ai.spriteId, ai.x, ai.y, 4.5, ai.facing < 0, false, 0);
         ctx.restore();
       });
     }
 
-    // 영웅·몬스터 위치 계산 (reduceMotion이면 즉시 목표 좌표)
-    const targetHeroX = getTileCenterX(match.heroTile);
-    const targetEnemyX = getTileCenterX(match.enemyTile);
+    // reduceMotion 활성화 시 좌표·표시 HP 즉시 동기화
     if (reduce) {
-      visual.heroVisualX = targetHeroX;
-      visual.enemyVisualX = targetEnemyX;
+      visual.heroVisualX = getTileCenterX(match.heroTile);
+      visual.enemyVisualX = getTileCenterX(match.enemyTile);
+      visual.displayHeroHp = match.heroHp;
+      visual.lagHeroHp = match.heroHp;
+      visual.displayEnemyHp = match.enemyHp;
+      visual.lagEnemyHp = match.enemyHp;
     }
 
-    const idleBob =
-      !reduce && match.phase === "PLAYING" && match.windowFocused
-        ? Math.round(Math.sin(visual.animClockMs / 210) * 2)
-        : 0;
+    const activeEnemySprite = visual.enemySpriteIdOverride || wave.id;
+    const activeEnemyScale = activeEnemySprite === "bossDragon" ? 5 : 4.5;
+    const activeEnemyMaxHp = visual.displayEnemyMaxHp || match.enemyMaxHp;
 
-    const heroDrawX = Math.round(visual.heroVisualX - 36 + visual.heroLungeOffsetX);
-    const heroDrawY = 122 + idleBob;
-
-    const enemyScale = wave.id === "bossDragon" ? 5 : 4.5;
-    const enemyHalfW = (16 * enemyScale) / 2;
-    const enemyDrawX = Math.round(visual.enemyVisualX - enemyHalfW + visual.enemyLungeOffsetX);
-    const enemyDrawY = (wave.id === "bossDragon" ? 114 : 122) - idleBob;
-
-    // 발밑 그림자
-    ctx.fillStyle = "rgba(15, 23, 42, 0.5)";
-    ctx.fillRect(heroDrawX + 8, BOARD_GEOM.floorY - 6, 56, 7);
-    ctx.fillRect(enemyDrawX + 8, BOARD_GEOM.floorY - 6, wave.id === "bossDragon" ? 64 : 56, 7);
-
-    // 영웅 도트 스프라이트 + 급습/방어 오라
-    if (match.backstabReady) {
-      ctx.strokeStyle = "#facc15";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(heroDrawX - 3, heroDrawY - 3, 78, 78);
-    }
-    drawPixelSprite(
+    // 영웅 다중 포즈 & 무기·방패 렌더링
+    drawAnimatedUnit(
       ctx,
       hero.id,
-      heroDrawX,
-      heroDrawY,
+      visual.heroVisualX,
+      BOARD_GEOM.floorY - 4,
       4.5,
-      match.heroFacing < 0,
-      !reduce && visual.heroHitFlashMs > 0
+      match.heroFacing,
+      visual.heroAnim,
+      !reduce && visual.heroHitFlashMs > 0,
+      visual.animClockMs,
+      reduce,
+      isPaused,
+      {
+        backstabReady: match.backstabReady,
+        showHeroBarrier: !reduce && (visual.heroGuardMs > 0 || visual.heroAnim.pose === "guard")
+      }
     );
 
-    if (!reduce && visual.heroGuardMs > 0) {
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(heroDrawX - 5, heroDrawY - 4, 82, 80);
-    }
+    // 적 다중 포즈 & 무기·방패·기절 별 렌더링
+    if (visual.displayEnemyHp > 0 || match.enemyHp > 0 || match.phase === "READY") {
+      const auraColor =
+        pattern.type === "charge"
+          ? "#facc15"
+          : pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor
+          ? "#f43f5e"
+          : null;
 
-    // 적 도트 스프라이트 + 차징/강공격 경고 오라
-    if (match.enemyHp > 0 || match.phase === "READY") {
-      drawPixelSprite(
+      drawAnimatedUnit(
         ctx,
-        wave.id,
-        enemyDrawX,
-        enemyDrawY,
-        enemyScale,
-        match.enemyFacing < 0,
-        !reduce && visual.enemyHitFlashMs > 0
+        activeEnemySprite,
+        visual.enemyVisualX,
+        BOARD_GEOM.floorY - 4,
+        activeEnemyScale,
+        match.enemyFacing,
+        visual.enemyAnim,
+        !reduce && visual.enemyHitFlashMs > 0,
+        visual.animClockMs,
+        reduce,
+        isPaused,
+        {
+          dangerAuraColor: auraColor,
+          showEnemyShield: pattern.type === "guard" || visual.enemyAnim.pose === "guard",
+          stunned: match.enemyStunned
+        }
       );
-
-      if (pattern.type === "charge" || pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor) {
-        ctx.strokeStyle = pattern.type === "charge" ? "#facc15" : "#f43f5e";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(enemyDrawX - 4, enemyDrawY - 4, 16 * enemyScale + 8, 16 * enemyScale + 8);
-      }
-      if (match.enemyStunned) {
-        ctx.fillStyle = "#facc15";
-        ctx.font = "800 12px Pretendard, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("★ 기절! ★", visual.enemyVisualX, enemyDrawY - 8);
-      }
     }
 
-    // 투사체, 검기 호, 충격파, 스파크, 데미지 팝업 렌더링
+    // 브레스 빔, 낙하 메테오, 투사체, 검기 호, 충격파, 스파크, 데미지 팝업 렌더링
     if (!reduce) {
+      visual.breathBeams.forEach((bm) => {
+        const alpha = Math.max(0.15, bm.lifeMs / bm.maxLifeMs);
+        const minX = Math.min(bm.fromX, bm.toX);
+        const spanW = Math.max(40, Math.abs(bm.toX - bm.fromX));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = bm.color;
+        ctx.fillRect(Math.round(minX), bm.y - 12, Math.round(spanW), 24);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(minX), bm.y - 4, Math.round(spanW), 8);
+        ctx.restore();
+      });
+
+      visual.meteors.forEach((mt) => {
+        const prog = 1 - mt.lifeMs / mt.maxLifeMs;
+        const my = mt.startY + (mt.endY - mt.startY) * prog;
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(Math.round(mt.targetX - 6), Math.round(my - 26), 12, 20);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(Math.round(mt.targetX - 11), Math.round(my - 11), 22, 22);
+        ctx.fillStyle = mt.color;
+        ctx.fillRect(Math.round(mt.targetX - 8), Math.round(my - 8), 16, 16);
+      });
+
       visual.projectiles.forEach((pr) => {
         const t = 1 - pr.lifeMs / pr.maxLifeMs;
         const cx = pr.fromX + (pr.toX - pr.fromX) * t;
@@ -2237,7 +2995,7 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0.15, sa.lifeMs / sa.maxLifeMs);
         ctx.strokeStyle = sa.color;
-        ctx.lineWidth = 6 - prog * 3;
+        ctx.lineWidth = 7 - prog * 4;
         ctx.beginPath();
         if (sa.dir >= 0) {
           ctx.arc(sa.x, sa.y, sa.radius, -Math.PI * 0.45, Math.PI * 0.45);
@@ -2280,7 +3038,7 @@
       });
     }
 
-    // 좌측 영웅 상태 HUD 카드
+    // 좌측 영웅 상태 HUD 카드 (지연 감소 HP바 포함)
     ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
     ctx.fillRect(18, 12, 224, 58);
     ctx.strokeStyle = "#cbd5e1";
@@ -2297,11 +3055,11 @@
     ctx.textAlign = "right";
     ctx.fillText(`MP ${match.heroMp}/${GAME_CONFIG.maxMp}`, 232, 31);
 
-    drawHpBar(ctx, 28, 39, 204, 11, match.heroHp, match.heroMaxHp, "#22c55e");
+    drawHpBar(ctx, 28, 39, 204, 11, visual.displayHeroHp, visual.lagHeroHp, match.heroMaxHp, "#22c55e");
     ctx.fillStyle = "#f8fafc";
     ctx.font = "700 11px Pretendard, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`HP ${match.heroHp} / ${match.heroMaxHp}`, 30, 63);
+    ctx.fillText(`HP ${visual.displayHeroHp} / ${match.heroMaxHp}`, 30, 63);
 
     // 우측 몬스터 상태 & 예고(Intent) 카드
     const scaledDmg = getScaledPatternDmg(pattern);
@@ -2320,9 +3078,9 @@
     ctx.fillStyle = "#f8fafc";
     ctx.font = "700 11px Pretendard, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText(`HP ${match.enemyHp}/${match.enemyMaxHp}`, 752, 30);
+    ctx.fillText(`HP ${visual.displayEnemyHp}/${activeEnemyMaxHp}`, 752, 30);
 
-    drawHpBar(ctx, 532, 37, 220, 10, match.enemyHp, match.enemyMaxHp, "#ef4444");
+    drawHpBar(ctx, 532, 37, 220, 10, visual.displayEnemyHp, visual.lagEnemyHp, activeEnemyMaxHp, "#ef4444");
 
     ctx.fillStyle = pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor ? "#ffe4e6" : "#fef9c3";
     ctx.fillRect(532, 53, 220, 20);
@@ -2335,7 +3093,7 @@
   }
 
   /* =========================================================================
-   * 13. 메인 게임 루프 (단일 rAF · dt 상한 클램프 · 포커스/일시정지 정합성)
+   * 13. 메인 게임 루프 (단일 rAF · dt 상한 클램프 · 포커스/일시정지 시 모션 동결)
    * ========================================================================= */
   let lastFrameTimestamp = performance.now();
 
@@ -2348,6 +3106,26 @@
       } else if (onUpdate) {
         onUpdate(item);
       }
+    }
+  }
+
+  function advanceUnitClip(anim, dt, setVisualX) {
+    if (anim.pose === "idle") {
+      return;
+    }
+    anim.elapsedMs += dt;
+    if (anim.durationMs > 0 && anim.fromX !== anim.toX) {
+      const p = Math.max(0, Math.min(1, anim.elapsedMs / anim.durationMs));
+      const ease = 1 - Math.pow(1 - p, 2);
+      setVisualX(anim.fromX + (anim.toX - anim.fromX) * ease);
+    }
+    if (anim.elapsedMs >= anim.durationMs) {
+      if (anim.toX) {
+        setVisualX(anim.toX);
+      }
+      anim.pose = "idle";
+      anim.elapsedMs = 0;
+      anim.durationMs = 0;
     }
   }
 
@@ -2367,15 +3145,46 @@
       }
     }
 
-    if (!persisted.settings.reduceMotion) {
+    const canAnimate = !persisted.settings.reduceMotion && match.phase !== "PAUSED" && match.windowFocused;
+    if (canAnimate) {
       visual.animClockMs = (visual.animClockMs + dt) % 600000;
 
-      // 부드러운 타일 간 스프라이트 이동 보간 (연속 입력 시에도 논리 상태는 즉시 반영됨)
-      const lerpAlpha = Math.min(1, dt * 0.022);
-      visual.heroVisualX += (getTileCenterX(match.heroTile) - visual.heroVisualX) * lerpAlpha;
-      visual.enemyVisualX += (getTileCenterX(match.enemyTile) - visual.enemyVisualX) * lerpAlpha;
-      visual.heroLungeOffsetX *= Math.max(0, 1 - dt * 0.016);
-      visual.enemyLungeOffsetX *= Math.max(0, 1 - dt * 0.016);
+      // 예약된 2박자 타임라인 이벤트 진행
+      for (let i = visual.scheduledEvents.length - 1; i >= 0; i -= 1) {
+        visual.scheduledEvents[i].delayMs -= dt;
+        if (visual.scheduledEvents[i].delayMs <= 0) {
+          const ev = visual.scheduledEvents.splice(i, 1)[0];
+          ev.fn();
+        }
+      }
+
+      advanceUnitClip(visual.heroAnim, dt, (x) => {
+        visual.heroVisualX = x;
+      });
+      advanceUnitClip(visual.enemyAnim, dt, (x) => {
+        visual.enemyVisualX = x;
+      });
+
+      // 클립 비활성 시에도 목표 타일 위치로 부드럽게 수렴
+      if (visual.heroAnim.pose === "idle") {
+        visual.heroVisualX += (getTileCenterX(match.heroTile) - visual.heroVisualX) * Math.min(1, dt * 0.025);
+      }
+      if (visual.enemyAnim.pose === "idle" && !visual.enemySpriteIdOverride) {
+        visual.enemyVisualX += (getTileCenterX(match.enemyTile) - visual.enemyVisualX) * Math.min(1, dt * 0.025);
+      }
+
+      // 지연 HP 잔여 바 부드러운 감소
+      const hpLagSpeed = dt * 0.065;
+      if (visual.lagHeroHp > visual.displayHeroHp) {
+        visual.lagHeroHp = Math.max(visual.displayHeroHp, visual.lagHeroHp - hpLagSpeed);
+      } else {
+        visual.lagHeroHp = visual.displayHeroHp;
+      }
+      if (visual.lagEnemyHp > visual.displayEnemyHp) {
+        visual.lagEnemyHp = Math.max(visual.displayEnemyHp, visual.lagEnemyHp - hpLagSpeed);
+      } else {
+        visual.lagEnemyHp = visual.displayEnemyHp;
+      }
 
       visual.heroHitFlashMs = Math.max(0, visual.heroHitFlashMs - dt);
       visual.enemyHitFlashMs = Math.max(0, visual.enemyHitFlashMs - dt);
@@ -2385,6 +3194,8 @@
 
       decayVisualList(visual.slashArcs, dt);
       decayVisualList(visual.projectiles, dt);
+      decayVisualList(visual.breathBeams, dt);
+      decayVisualList(visual.meteors, dt);
       decayVisualList(visual.afterimages, dt);
       decayVisualList(visual.shockwaves, dt);
 
