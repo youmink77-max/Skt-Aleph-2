@@ -3,21 +3,44 @@
 
   /* =========================================================================
    * 1. 게임 핵심 상수 및 단일 난이도 조정 변수 (T02-C20)
-   * - 변경 전 초기 값: enemyAtkMultiplier = 1.00 (10회 테스트 결과 10승 0패)
-   * - 변경 후 확정 값: enemyAtkMultiplier = 1.35 (10회 테스트 결과 6승 4패 채택)
+   * - 7칸 횡스크롤 타일 보드 (index 0 ~ 6)
    * ========================================================================= */
   const GAME_CONFIG = Object.freeze({
     storageKey: "pixelChronicle_soloArena_v1",
+    tileCount: 7,
     turnTimeLimitMs: 12000,
-    maxMp: 3,
-    startingMp: 1,
+    maxMp: 4,
+    startingMp: 2,
+    skillCost: 2,
+    ultCost: 4,
     waveClearHeal: 16,
     guardDamageReduction: 0.7,
+    backstabBonusRatio: 0.3,
+    wallSlamBonusDmg: 12,
     enemyAtkMultiplier: 1.35,
-    maxParticles: 48,
-    maxFloatingTexts: 16,
+    maxParticles: 64,
+    maxFloatingTexts: 18,
+    maxSlashArcs: 12,
+    maxProjectiles: 12,
+    maxAfterimages: 16,
+    maxShockwaves: 10,
     maxHistoryEntries: 25
   });
+
+  const BOARD_GEOM = Object.freeze({
+    canvasW: 780,
+    canvasH: 274,
+    startX: 52,
+    tileW: 92,
+    gap: 5,
+    floorY: 198,
+    tileH: 36
+  });
+
+  function getTileCenterX(tileIdx) {
+    const clamped = Math.max(0, Math.min(GAME_CONFIG.tileCount - 1, tileIdx));
+    return BOARD_GEOM.startX + clamped * (BOARD_GEOM.tileW + BOARD_GEOM.gap) + BOARD_GEOM.tileW / 2;
+  }
 
   /* =========================================================================
    * 2. 대표 도트 영웅 4종 (동물 2종 + 판타지 2종) 및 3웨이브 몬스터 정의
@@ -28,64 +51,84 @@
       name: "조개기사 수달",
       originTag: "동물",
       category: "수호·반격형",
-      traitText: "방어 반격 강화 · 높은 체력",
-      maxHp: 132,
-      attackDmg: 16,
-      guardReflectDmg: 15,
-      focusHeal: 9,
-      ultName: "해일 조개 강타",
-      ultDmg: 38,
+      traitText: "반격 강화 · 파도 부메랑 넉백",
+      maxHp: 138,
+      attackDmg: 18,
+      skillName: "조개 부메랑",
+      skillDmg: 24,
+      skillHeal: 4,
+      guardReflectDmg: 16,
+      focusHeal: 10,
+      ultName: "해일 쓰나미",
+      ultDmg: 42,
       breakBonusDmg: 8,
-      armorPierceRatio: 0.5,
-      accentColor: "#1d4ed8"
+      armorPierceRatio: 0.55,
+      accentColor: "#1d4ed8",
+      slashColor: "#38bdf8",
+      projColor: "#38bdf8"
     },
     {
       id: "cat",
       name: "그림자 고양이",
       originTag: "동물",
       category: "속공·파쇄형",
-      traitText: "높은 기본 타격 · 파쇄 특화",
-      maxHp: 114,
-      attackDmg: 19,
-      guardReflectDmg: 10,
+      traitText: "교차 급습 · 뇌전 관통 돌진",
+      maxHp: 120,
+      attackDmg: 21,
+      skillName: "뇌전 돌진",
+      skillDmg: 26,
+      skillHeal: 0,
+      guardReflectDmg: 12,
       focusHeal: 8,
-      ultName: "번개 발톱 난무",
-      ultDmg: 42,
+      ultName: "뇌전 참격",
+      ultDmg: 46,
       breakBonusDmg: 14,
-      armorPierceRatio: 0.55,
-      accentColor: "#4338ca"
+      armorPierceRatio: 0.6,
+      accentColor: "#4338ca",
+      slashColor: "#facc15",
+      projColor: "#fde047"
     },
     {
       id: "slime",
       name: "젤리 슬라임",
       originTag: "판타지",
       category: "재생·마법형",
-      traitText: "집중 시 체력 대폭 회복",
-      maxHp: 126,
-      attackDmg: 15,
-      guardReflectDmg: 11,
+      traitText: "집중 재생 · 산성 탄환 넉백",
+      maxHp: 132,
+      attackDmg: 17,
+      skillName: "산성 탄환",
+      skillDmg: 22,
+      skillHeal: 8,
+      guardReflectDmg: 12,
       focusHeal: 18,
-      ultName: "프리즘 산성 폭발",
-      ultDmg: 39,
-      breakBonusDmg: 9,
-      armorPierceRatio: 0.75,
-      accentColor: "#047857"
+      ultName: "프리즘 노바",
+      ultDmg: 43,
+      breakBonusDmg: 10,
+      armorPierceRatio: 0.78,
+      accentColor: "#047857",
+      slashColor: "#34d399",
+      projColor: "#10b981"
     },
     {
       id: "dragonKnight",
       name: "용기사 드레이크",
       originTag: "판타지",
       category: "화염·돌파형",
-      traitText: "방어 관통 · 고화력 필살창",
-      maxHp: 120,
-      attackDmg: 18,
-      guardReflectDmg: 11,
+      traitText: "방어 관통 · 화염 창 투척",
+      maxHp: 126,
+      attackDmg: 20,
+      skillName: "화염 용창",
+      skillDmg: 28,
+      skillHeal: 0,
+      guardReflectDmg: 13,
       focusHeal: 8,
-      ultName: "드래곤 메테오 창",
-      ultDmg: 45,
-      breakBonusDmg: 10,
-      armorPierceRatio: 0.85,
-      accentColor: "#b91c1c"
+      ultName: "용의 메테오",
+      ultDmg: 49,
+      breakBonusDmg: 11,
+      armorPierceRatio: 0.88,
+      accentColor: "#b91c1c",
+      slashColor: "#fb923c",
+      projColor: "#f97316"
     }
   ];
 
@@ -94,38 +137,38 @@
       waveNumber: 1,
       id: "goblin",
       name: "숲 고블린 정찰병",
-      stageName: "비취 숲 관문",
-      maxHp: 62,
+      stageName: "비취 숲 7타일 길목",
+      maxHp: 72,
       timeoutDmg: 11,
       skyTop: "#1e293b",
       skyBottom: "#334155",
       floorMain: "#3f6212",
       floorSub: "#365314",
       accentTorch: "#facc15",
-      intents: [
-        { type: "strike", label: "단검 베기 예고", baseDmg: 12 },
-        { type: "charge", label: "기습 차징! (1·3번 파쇄)", baseDmg: 0 },
-        { type: "heavy", label: "급소 맹공! (2번 패링)", baseDmg: 22 },
-        { type: "guard", label: "방패 수비 (필살기 관통)", baseDmg: 6 }
+      patterns: [
+        { type: "strike", label: "전방 1칸 단검 베기", range: 1, baseDmg: 12, lungeOnAttack: true },
+        { type: "charge", label: "독단검 차징! (1·2번으로 파쇄)", range: 0, baseDmg: 0 },
+        { type: "heavy", label: "전방 2칸 도약 기습!", range: 2, baseDmg: 21, lungeOnAttack: true },
+        { type: "guard", label: "나무 방패 경계 (근접 반격)", range: 1, baseDmg: 6 }
       ]
     },
     {
       waveNumber: 2,
       id: "skeleton",
-      name: "고대 해골 수호병",
+      name: "고대 해골 창병",
       stageName: "석조 지하 회랑",
-      maxHp: 84,
+      maxHp: 96,
       timeoutDmg: 13,
       skyTop: "#0f172a",
       skyBottom: "#1e3a8a",
       floorMain: "#334155",
       floorSub: "#1e293b",
       accentTorch: "#38bdf8",
-      intents: [
-        { type: "guard", label: "철벽 방패 (필살기 관통)", baseDmg: 8 },
-        { type: "strike", label: "룬 대검 베기 예고", baseDmg: 15 },
-        { type: "charge", label: "검기 차징! (1·3번 파쇄)", baseDmg: 0 },
-        { type: "heavy", label: "회전 참격! (2번 패링)", baseDmg: 26 }
+      patterns: [
+        { type: "pierce", label: "전방 2칸 직선 창 찌르기", range: 2, baseDmg: 15 },
+        { type: "guard", label: "철벽 방패 (스킬·필살기 관통)", range: 1, baseDmg: 8 },
+        { type: "charge", label: "망령 창기 차징! (파쇄 찬스)", range: 0, baseDmg: 0 },
+        { type: "heavy", label: "전방 2칸 대검 강타!", range: 2, baseDmg: 24, knockbackHero: 1 }
       ]
     },
     {
@@ -133,25 +176,25 @@
       id: "bossDragon",
       name: "심연의 암흑룡",
       stageName: "심연의 용왕성",
-      maxHp: 118,
+      maxHp: 136,
       timeoutDmg: 16,
       skyTop: "#1e1b4b",
       skyBottom: "#4c1d95",
       floorMain: "#312e81",
       floorSub: "#1e1b4b",
       accentTorch: "#f43f5e",
-      intents: [
-        { type: "strike", label: "용발톱 할퀴기 예고", baseDmg: 17 },
-        { type: "charge", label: "브레스 차징! (파쇄 찬스)", baseDmg: 0 },
-        { type: "heavy", label: "심연 브레스! (방어 필수)", baseDmg: 31 },
-        { type: "guard", label: "흑요석 비늘 수비", baseDmg: 11 },
-        { type: "heavy", label: "왕성 강타! (2번 패링)", baseDmg: 27 }
+      patterns: [
+        { type: "strike", label: "전방 2칸 용발톱 할퀴기", range: 2, baseDmg: 17 },
+        { type: "charge", label: "심연 브레스 차징! (파쇄 가능)", range: 0, baseDmg: 0 },
+        { type: "breath", label: "전방 3칸 암흑 브레스!", range: 3, baseDmg: 29 },
+        { type: "meteor", label: "3타일 메테오 낙하 예고!", range: 0, baseDmg: 23, isMeteor: true },
+        { type: "tail", label: "양옆 1칸 꼬리 후려치기!", range: 1, baseDmg: 24, bothSides: true }
       ]
     }
   ];
 
   /* =========================================================================
-   * 3. 16×16 커스텀 도트 픽셀 스프라이트 매트릭스 (7종 캐릭터)
+   * 3. 16×16 커스텀 도트 픽셀 스프라이트 (7종 캐릭터)
    * ========================================================================= */
   const PIXEL_PALETTES = {
     otter: {
@@ -360,7 +403,7 @@
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       bestScore: 0,
       totalRuns: 0,
       totalClears: 0,
@@ -420,6 +463,15 @@
     };
   }
 
+  function savePersistedData(data) {
+    try {
+      window.localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(data));
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function loadPersistedData() {
     const defaults = getDefaultPersistedData();
     let raw = null;
@@ -430,7 +482,6 @@
       return { data: defaults, status: "recovered", message: "저장소 접근 제한으로 기본값으로 시작했습니다." };
     }
 
-    // 빈 저장값 처리 (T02-C24)
     if (raw === null || raw.trim() === "") {
       savePersistedData(defaults);
       return {
@@ -440,7 +491,6 @@
       };
     }
 
-    // 손상된 저장값 검증 및 복구 (T02-C25)
     let parsed = null;
     try {
       parsed = JSON.parse(raw);
@@ -523,7 +573,7 @@
     }
 
     const sanitized = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       bestScore,
       totalRuns,
       totalClears,
@@ -549,23 +599,14 @@
     };
   }
 
-  function savePersistedData(data) {
-    try {
-      window.localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(data));
-      return true;
-    } catch (_err) {
-      return false;
-    }
-  }
-
   /* =========================================================================
-   * 5. Web Audio API 효과음 합성기 (외부 에셋 0건 · 즉시 음소거 제어 T02-C26, C27)
+   * 5. 절차적 Web Audio 타격·이동·스킬 효과음 합성기 (T02-C26, C27)
    * ========================================================================= */
   const SoundEngine = (() => {
     let ctx = null;
     let masterGain = null;
     let muted = false;
-    const activeOscillators = new Set();
+    const activeNodes = new Set();
 
     function ensureContext() {
       if (muted) {
@@ -588,15 +629,15 @@
     }
 
     function stopAllActive() {
-      activeOscillators.forEach((osc) => {
+      activeNodes.forEach((node) => {
         try {
-          osc.stop();
-          osc.disconnect();
+          node.stop();
+          node.disconnect();
         } catch (_e) {
-          // 이미 종료된 노드 무시
+          // 이미 정지된 노드 무시
         }
       });
-      activeOscillators.clear();
+      activeNodes.clear();
     }
 
     function setMuted(nextMuted) {
@@ -609,83 +650,128 @@
       }
     }
 
-    function playToneSequence(notes) {
-      // 선언된 게임 이벤트에서만 호출되며 음소거 시 즉시 차단 (T02-C26, C27)
+    function playSweep(startFreq, endFreq, offsetSec, durationSec, type = "square", peak = 0.65) {
       if (muted || !ensureContext() || !ctx || !masterGain) {
         return;
       }
-      const now = ctx.currentTime;
-      notes.forEach(([freq, offsetSec, durationSec, type = "square", peak = 0.65]) => {
-        const osc = ctx.createOscillator();
-        const env = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now + offsetSec);
+      const t0 = ctx.currentTime + offsetSec;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(startFreq, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + durationSec);
 
-        env.gain.setValueAtTime(0.0001, now + offsetSec);
-        env.gain.linearRampToValueAtTime(peak, now + offsetSec + 0.01);
-        env.gain.exponentialRampToValueAtTime(0.0001, now + offsetSec + durationSec);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(peak, t0 + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
 
-        osc.connect(env);
-        env.connect(masterGain);
+      osc.connect(env);
+      env.connect(masterGain);
+      activeNodes.add(osc);
+      osc.onended = () => {
+        activeNodes.delete(osc);
+        try {
+          osc.disconnect();
+          env.disconnect();
+        } catch (_e) {}
+      };
+      osc.start(t0);
+      osc.stop(t0 + durationSec + 0.015);
+    }
 
-        activeOscillators.add(osc);
-        osc.onended = () => {
-          activeOscillators.delete(osc);
-          try {
-            osc.disconnect();
-            env.disconnect();
-          } catch (_e) {
-            // 안전 정리
-          }
-        };
+    function playNoiseHit(offsetSec, durationSec, filterFreq = 1100, peak = 0.5) {
+      if (muted || !ensureContext() || !ctx || !masterGain) {
+        return;
+      }
+      const sampleCount = Math.max(64, Math.floor(ctx.sampleRate * durationSec));
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const ch = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i += 1) {
+        ch[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
 
-        osc.start(now + offsetSec);
-        osc.stop(now + offsetSec + durationSec + 0.015);
-      });
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = filterFreq;
+
+      const env = ctx.createGain();
+      const t0 = ctx.currentTime + offsetSec;
+      env.gain.setValueAtTime(peak, t0);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
+
+      src.connect(filter);
+      filter.connect(env);
+      env.connect(masterGain);
+
+      activeNodes.add(src);
+      src.onended = () => {
+        activeNodes.delete(src);
+        try {
+          src.disconnect();
+          filter.disconnect();
+          env.disconnect();
+        } catch (_e) {}
+      };
+      src.start(t0);
+      src.stop(t0 + durationSec + 0.01);
     }
 
     function triggerEventSound(eventType) {
+      if (muted) {
+        return;
+      }
       switch (eventType) {
-        case "attack":
-          playToneSequence([
-            [330, 0, 0.06, "square", 0.55],
-            [494, 0.045, 0.08, "square", 0.6]
-          ]);
+        case "step":
+          playSweep(240, 340, 0, 0.045, "triangle", 0.35);
+          break;
+        case "dash":
+          playSweep(320, 760, 0, 0.08, "triangle", 0.5);
+          playNoiseHit(0.01, 0.06, 2200, 0.32);
+          break;
+        case "dodge":
+          playSweep(520, 880, 0, 0.07, "sine", 0.45);
+          break;
+        case "slash":
+          playSweep(640, 170, 0, 0.09, "sawtooth", 0.55);
+          playNoiseHit(0, 0.07, 1600, 0.48);
+          break;
+        case "skill":
+          playSweep(360, 820, 0, 0.07, "square", 0.5);
+          playSweep(680, 220, 0.06, 0.1, "sawtooth", 0.55);
+          playNoiseHit(0.05, 0.08, 1200, 0.45);
+          break;
+        case "wallSlam":
+          playSweep(180, 55, 0, 0.14, "sawtooth", 0.72);
+          playNoiseHit(0, 0.12, 480, 0.68);
           break;
         case "parry":
-          playToneSequence([
-            [587, 0, 0.05, "triangle", 0.7],
-            [880, 0.04, 0.09, "square", 0.55]
-          ]);
+          playSweep(720, 1180, 0, 0.06, "triangle", 0.65);
+          playSweep(880, 1320, 0.04, 0.09, "square", 0.5);
           break;
         case "focus":
-          playToneSequence([
-            [392, 0, 0.06, "sine", 0.55],
-            [523, 0.05, 0.08, "triangle", 0.6]
-          ]);
+          playSweep(360, 540, 0, 0.08, "sine", 0.48);
           break;
         case "ultimate":
-          playToneSequence([
-            [440, 0, 0.06, "square", 0.65],
-            [554, 0.05, 0.06, "square", 0.65],
-            [659, 0.1, 0.08, "square", 0.7],
-            [880, 0.16, 0.14, "triangle", 0.75]
-          ]);
+          playSweep(280, 960, 0, 0.12, "square", 0.6);
+          playSweep(880, 190, 0.11, 0.18, "sawtooth", 0.7);
+          playNoiseHit(0.1, 0.18, 900, 0.68);
+          break;
+        case "enemyHit":
+          playSweep(210, 95, 0, 0.1, "sawtooth", 0.58);
+          playNoiseHit(0, 0.08, 700, 0.52);
           break;
         case "victory":
-          playToneSequence([
-            [523, 0, 0.08, "square", 0.65],
-            [659, 0.08, 0.08, "square", 0.65],
-            [784, 0.16, 0.09, "square", 0.7],
-            [1046, 0.25, 0.2, "triangle", 0.75]
-          ]);
+          playSweep(523, 523, 0, 0.08, "square", 0.6);
+          playSweep(659, 659, 0.08, 0.08, "square", 0.6);
+          playSweep(784, 784, 0.16, 0.09, "square", 0.65);
+          playSweep(1046, 1046, 0.25, 0.22, "triangle", 0.7);
           break;
         case "defeat":
-          playToneSequence([
-            [392, 0, 0.09, "sawtooth", 0.5],
-            [349, 0.09, 0.09, "sawtooth", 0.5],
-            [293, 0.18, 0.16, "sawtooth", 0.55]
-          ]);
+          playSweep(392, 349, 0, 0.1, "sawtooth", 0.5);
+          playSweep(349, 293, 0.1, 0.1, "sawtooth", 0.5);
+          playSweep(293, 180, 0.2, 0.2, "sawtooth", 0.55);
           break;
         default:
           break;
@@ -700,7 +786,7 @@
   })();
 
   /* =========================================================================
-   * 6. 런타임 상태 구조 (현재 판 상태 vs 영구 보존 데이터 완전 분리)
+   * 6. 런타임 상태 구조 (현재 판 상태 vs 보존 데이터 완전 분리)
    * ========================================================================= */
   const bootLoad = loadPersistedData();
   let persisted = bootLoad.data;
@@ -715,9 +801,52 @@
     return HEROES.find((h) => h.id === persisted.selectedHeroId) || HEROES[0];
   }
 
+  function computeEnemyDangerTiles(enemyTile, heroTile, wave, pattern, stunned) {
+    if (stunned || !pattern || pattern.type === "charge") {
+      return [];
+    }
+    const dirToHero = heroTile >= enemyTile ? 1 : -1;
+    const tiles = [];
+
+    if (pattern.isMeteor) {
+      // 메테오 예고: 현재 영웅 위치 + 양옆 또는 보스 전방 3타일 낙하
+      for (let offset = -1; offset <= 1; offset += 1) {
+        const t = heroTile + offset;
+        if (t >= 0 && t < GAME_CONFIG.tileCount && t !== enemyTile) {
+          tiles.push(t);
+        }
+      }
+      if (tiles.length === 0) {
+        const fallback = enemyTile + dirToHero;
+        if (fallback >= 0 && fallback < GAME_CONFIG.tileCount) tiles.push(fallback);
+      }
+      return tiles;
+    }
+
+    if (pattern.bothSides) {
+      [enemyTile - 1, enemyTile + 1].forEach((t) => {
+        if (t >= 0 && t < GAME_CONFIG.tileCount) tiles.push(t);
+      });
+      return tiles;
+    }
+
+    const range = Math.max(1, pattern.range || 1);
+    for (let step = 1; step <= range; step += 1) {
+      const t = enemyTile + dirToHero * step;
+      if (t >= 0 && t < GAME_CONFIG.tileCount) {
+        tiles.push(t);
+      }
+    }
+    return tiles;
+  }
+
   function createFreshMatchState(phase = "READY") {
     const hero = getSelectedHero();
     const firstWave = WAVES[0];
+    const firstPattern = firstWave.patterns[0];
+    const heroTile = 1;
+    const enemyTile = 5;
+
     return {
       phase, // READY | PLAYING | PAUSED | VICTORY | DEFEAT
       waveIndex: 0,
@@ -730,14 +859,20 @@
       heroHp: hero.maxHp,
       heroMaxHp: hero.maxHp,
       heroMp: GAME_CONFIG.startingMp,
+      heroTile,
+      heroFacing: 1,
+      backstabReady: false,
       enemyHp: firstWave.maxHp,
       enemyMaxHp: firstWave.maxHp,
-      enemyIntentIndex: 0,
+      enemyTile,
+      enemyFacing: -1,
+      enemyPatternIndex: 0,
       enemyStunned: false,
+      dangerTiles: computeEnemyDangerTiles(enemyTile, heroTile, firstWave, firstPattern, false),
       lastLog:
         phase === "PLAYING"
-          ? `Wave 1 [${firstWave.name}] 출현! 예고 패턴을 확인하고 1·2·3 행동을 선택하세요.`
-          : "영웅을 선택하고 [전투 시작]을 누르거나 단축키(Enter)로 출격하세요.",
+          ? `Wave 1 [${firstWave.name}] 출현! ←·→ 이동으로 위험 타일을 피하고 Z/X/C/V로 반격하세요.`
+          : "영웅을 고르고 [전투 시작]을 누르거나 ←·→ / Z·X·C·V 키로 즉시 출격하세요.",
       endReason: "",
       windowFocused: true
     };
@@ -745,83 +880,153 @@
 
   let match = createFreshMatchState("READY");
 
-  // 시각 이펙트 상태 (움직임 줄이기 옵션으로 즉시 중단 가능)
+  /* =========================================================================
+   * 7. 고밀도 타격감 도트 VFX 엔진 (움직임 줄이기 시 즉시 정지 T02-C27)
+   * ========================================================================= */
   const visual = {
     animClockMs: 0,
-    heroLungeMs: 0,
-    enemyLungeMs: 0,
+    heroVisualX: getTileCenterX(1),
+    enemyVisualX: getTileCenterX(5),
+    heroLungeOffsetX: 0,
+    enemyLungeOffsetX: 0,
+    heroHitFlashMs: 0,
+    enemyHitFlashMs: 0,
     heroGuardMs: 0,
-    ultFlashMs: 0,
+    screenFlashMs: 0,
+    screenFlashColor: "#facc15",
     shakeMs: 0,
     shakeAmp: 0,
+    slashArcs: [],
+    projectiles: [],
+    afterimages: [],
+    shockwaves: [],
     particles: [],
     floatingTexts: []
   };
 
   function clearVisualEffectsImmediately() {
-    visual.heroLungeMs = 0;
-    visual.enemyLungeMs = 0;
+    visual.heroVisualX = getTileCenterX(match.heroTile);
+    visual.enemyVisualX = getTileCenterX(match.enemyTile);
+    visual.heroLungeOffsetX = 0;
+    visual.enemyLungeOffsetX = 0;
+    visual.heroHitFlashMs = 0;
+    visual.enemyHitFlashMs = 0;
     visual.heroGuardMs = 0;
-    visual.ultFlashMs = 0;
+    visual.screenFlashMs = 0;
     visual.shakeMs = 0;
     visual.shakeAmp = 0;
+    visual.slashArcs.length = 0;
+    visual.projectiles.length = 0;
+    visual.afterimages.length = 0;
+    visual.shockwaves.length = 0;
     visual.particles.length = 0;
     visual.floatingTexts.length = 0;
   }
 
-  function spawnEventVisual(kind, text, x, y, color) {
-    if (persisted.settings.reduceMotion) {
-      // 움직임 줄이기 활성화 시 화면 흔들림·파티클·부유 모션 즉시 생략 (T02-C27)
+  function pushBounded(arr, limit, item) {
+    if (arr.length >= limit) {
+      arr.shift();
+    }
+    arr.push(item);
+  }
+
+  function spawnFloatingText(text, x, y, color, big = false) {
+    if (persisted.settings.reduceMotion || !text) {
       return;
     }
+    pushBounded(visual.floatingTexts, GAME_CONFIG.maxFloatingTexts, {
+      text,
+      x,
+      y,
+      color,
+      big,
+      lifeMs: big ? 920 : 740,
+      maxLifeMs: big ? 920 : 740
+    });
+  }
 
-    if (text) {
-      if (visual.floatingTexts.length >= GAME_CONFIG.maxFloatingTexts) {
-        visual.floatingTexts.shift();
-      }
-      visual.floatingTexts.push({
-        text,
+  function spawnSparks(x, y, dir, count, color, speedScale = 1) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    for (let i = 0; i < count; i += 1) {
+      const spread = (i / Math.max(1, count) - 0.5) * Math.PI * 1.1;
+      const baseAngle = dir >= 0 ? spread : Math.PI + spread;
+      const spd = (80 + (i % 4) * 38) * speedScale;
+      pushBounded(visual.particles, GAME_CONFIG.maxParticles, {
         x,
         y,
+        vx: Math.cos(baseAngle) * spd,
+        vy: Math.sin(baseAngle) * spd - 35,
+        size: i % 3 === 0 ? 6 : 4,
         color,
-        lifeMs: 750,
-        maxLifeMs: 750
+        lifeMs: 360 + (i % 3) * 60,
+        maxLifeMs: 480
       });
-    }
-
-    if (kind === "attack" || kind === "parry" || kind === "ultimate" || kind === "enemyHit") {
-      const count = kind === "ultimate" ? 14 : 7;
-      for (let i = 0; i < count; i += 1) {
-        if (visual.particles.length >= GAME_CONFIG.maxParticles) {
-          visual.particles.shift();
-        }
-        const angle = (Math.PI * 2 * i) / count + (i % 2) * 0.25;
-        const speed = kind === "ultimate" ? 95 + (i % 4) * 28 : 65 + (i % 3) * 22;
-        visual.particles.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 18,
-          size: kind === "ultimate" ? 5 : 4,
-          color,
-          lifeMs: 420,
-          maxLifeMs: 420
-        });
-      }
-    }
-
-    if (kind === "ultimate") {
-      visual.ultFlashMs = 260;
-      visual.shakeMs = 200;
-      visual.shakeAmp = 4;
-    } else if (kind === "enemyHit" || kind === "attack") {
-      visual.shakeMs = 120;
-      visual.shakeAmp = 2.5;
     }
   }
 
+  function spawnSlashArc(x, y, dir, color, radius = 44) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    pushBounded(visual.slashArcs, GAME_CONFIG.maxSlashArcs, {
+      x,
+      y,
+      dir,
+      color,
+      radius,
+      lifeMs: 240,
+      maxLifeMs: 240
+    });
+  }
+
+  function spawnShockwave(x, y, color, maxRadius = 54) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    pushBounded(visual.shockwaves, GAME_CONFIG.maxShockwaves, {
+      x,
+      y,
+      color,
+      maxRadius,
+      lifeMs: 280,
+      maxLifeMs: 280
+    });
+  }
+
+  function spawnProjectile(fromX, toX, y, color, size = 14) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    pushBounded(visual.projectiles, GAME_CONFIG.maxProjectiles, {
+      fromX,
+      toX,
+      y,
+      color,
+      size,
+      lifeMs: 220,
+      maxLifeMs: 220
+    });
+  }
+
+  function spawnAfterimage(spriteId, x, y, facing, color) {
+    if (persisted.settings.reduceMotion) {
+      return;
+    }
+    pushBounded(visual.afterimages, GAME_CONFIG.maxAfterimages, {
+      spriteId,
+      x,
+      y,
+      facing,
+      color,
+      lifeMs: 260,
+      maxLifeMs: 260
+    });
+  }
+
   /* =========================================================================
-   * 7. DOM 참조 및 도트 렌더링 유틸리티
+   * 8. DOM 참조 및 캔버스 초기화
    * ========================================================================= */
   const dom = {
     headerMascot: document.getElementById("header-mascot"),
@@ -848,14 +1053,20 @@
     selectedHeroSummary: document.getElementById("selected-hero-summary"),
     heroRoster: document.getElementById("hero-roster"),
     mpIndicator: document.getElementById("mp-indicator"),
+    cmdLeft: document.getElementById("cmd-left"),
+    cmdRight: document.getElementById("cmd-right"),
     cmdAttack: document.getElementById("cmd-attack"),
     cmdAttackDesc: document.getElementById("cmd-attack-desc"),
+    cmdSkill: document.getElementById("cmd-skill"),
+    cmdSkillName: document.getElementById("cmd-skill-name"),
+    cmdSkillBadge: document.getElementById("cmd-skill-badge"),
+    cmdSkillDesc: document.getElementById("cmd-skill-desc"),
     cmdGuard: document.getElementById("cmd-guard"),
     cmdGuardDesc: document.getElementById("cmd-guard-desc"),
-    cmdSpecial: document.getElementById("cmd-special"),
-    cmdSpecialName: document.getElementById("cmd-special-name"),
-    cmdSpecialBadge: document.getElementById("cmd-special-badge"),
-    cmdSpecialDesc: document.getElementById("cmd-special-desc"),
+    cmdUlt: document.getElementById("cmd-ult"),
+    cmdUltName: document.getElementById("cmd-ult-name"),
+    cmdUltBadge: document.getElementById("cmd-ult-badge"),
+    cmdUltDesc: document.getElementById("cmd-ult-desc"),
     storageStatusBadge: document.getElementById("storage-status-badge"),
     storageNote: document.getElementById("storage-note"),
     statBestScore: document.getElementById("stat-best-score"),
@@ -871,7 +1082,7 @@
 
   const battleCtx = dom.battleCanvas.getContext("2d");
 
-  function drawPixelSprite(ctx, spriteId, originX, originY, pixelSize, flipX = false) {
+  function drawPixelSprite(ctx, spriteId, originX, originY, pixelSize, flipX = false, flashWhite = false) {
     const grid = PIXEL_GRIDS[spriteId];
     const palette = PIXEL_PALETTES[spriteId];
     if (!grid || !palette) {
@@ -884,7 +1095,7 @@
         if (key === ".") {
           continue;
         }
-        const color = palette[key];
+        const color = flashWhite ? "#ffffff" : palette[key];
         if (!color) {
           continue;
         }
@@ -905,8 +1116,7 @@
     ctx.clearRect(0, 0, 44, 44);
     ctx.fillStyle = "#eff6ff";
     ctx.fillRect(0, 0, 44, 44);
-    const hero = getSelectedHero();
-    drawPixelSprite(ctx, hero.id, 6, 6, 2, false);
+    drawPixelSprite(ctx, getSelectedHero().id, 6, 6, 2, false);
   }
 
   function buildHeroRosterCards() {
@@ -921,43 +1131,36 @@
 
       const portrait = document.createElement("canvas");
       portrait.className = "hero-portrait";
-      portrait.width = 38;
-      portrait.height = 38;
+      portrait.width = 36;
+      portrait.height = 36;
       portrait.setAttribute("aria-hidden", "true");
       const pCtx = portrait.getContext("2d");
       pCtx.fillStyle = "#f8fafc";
-      pCtx.fillRect(0, 0, 38, 38);
-      drawPixelSprite(pCtx, hero.id, 3, 3, 2, false);
+      pCtx.fillRect(0, 0, 36, 36);
+      drawPixelSprite(pCtx, hero.id, 2, 2, 2, false);
 
       const meta = document.createElement("span");
       meta.className = "hero-meta";
 
-      const nameRow = document.createElement("span");
-      nameRow.className = "hero-name-row";
       const nameEl = document.createElement("strong");
       nameEl.className = "hero-name";
       nameEl.textContent = hero.name;
-      nameRow.appendChild(nameEl);
 
       const roleEl = document.createElement("span");
       roleEl.className = "hero-role";
-      roleEl.textContent = `${hero.category} · HP ${hero.maxHp}`;
+      roleEl.textContent = `${hero.originTag}·${hero.category} · HP ${hero.maxHp}`;
 
       const traitEl = document.createElement("span");
       traitEl.className = "hero-trait";
       traitEl.textContent = hero.traitText;
 
-      meta.appendChild(nameRow);
+      meta.appendChild(nameEl);
       meta.appendChild(roleEl);
       meta.appendChild(traitEl);
 
       card.appendChild(portrait);
       card.appendChild(meta);
-
-      card.addEventListener("click", () => {
-        selectHero(hero.id);
-      });
-
+      card.addEventListener("click", () => selectHero(hero.id));
       dom.heroRoster.appendChild(card);
     });
   }
@@ -972,48 +1175,58 @@
 
     if (match.phase === "READY") {
       match = createFreshMatchState("READY");
-      match.lastLog = `[${getSelectedHero().name}] 선택 완료! [전투 시작] 또는 Enter 키로 출격하세요.`;
+      clearVisualEffectsImmediately();
+      match.lastLog = `[${getSelectedHero().name}] 선택 완료! ←·→ 이동 또는 Z/X/C/V로 바로 출격하세요.`;
     } else {
-      const hero = getSelectedHero();
-      match.lastLog = `다음 새 판부터 [${hero.name}] 영웅으로 출전합니다. (즉시 변경하려면 R 키)`;
+      match.lastLog = `다음 새 판부터 [${getSelectedHero().name}] 영웅으로 출전합니다. (즉시 적용: R)`;
     }
     syncAllUI();
   }
 
   /* =========================================================================
-   * 8. 게임 핵심 전술 로직 (시작 · 조작 1:1 반영 · 웨이브 진행 · 성공/실패 · 재시작)
+   * 9. 횡스크롤 턴제 핵심 전투 엔진 (이동 · 교차대시 · 넉백 · 벽충돌 · 위험타일 회피)
    * ========================================================================= */
   function getCurrentWave() {
     return WAVES[match.waveIndex] || WAVES[0];
   }
 
-  function getCurrentIntent() {
+  function getCurrentPattern() {
     const wave = getCurrentWave();
     if (match.enemyStunned) {
       return {
         type: "stunned",
-        label: "파쇄 기절! (이번 턴 적 행동 불능)",
-        scaledDmg: 0
+        label: "기절! (이번 턴 행동 불능)",
+        range: 0,
+        baseDmg: 0
       };
     }
-    const rawIntent = wave.intents[match.enemyIntentIndex % wave.intents.length];
-    const scaledDmg = Math.round(rawIntent.baseDmg * GAME_CONFIG.enemyAtkMultiplier);
-    return {
-      type: rawIntent.type,
-      label: rawIntent.label,
-      scaledDmg
-    };
+    return wave.patterns[match.enemyPatternIndex % wave.patterns.length];
+  }
+
+  function getScaledPatternDmg(pattern) {
+    if (!pattern || !pattern.baseDmg) {
+      return 0;
+    }
+    return Math.round(pattern.baseDmg * GAME_CONFIG.enemyAtkMultiplier);
+  }
+
+  function refreshEnemyTelegraph() {
+    const wave = getCurrentWave();
+    const pattern = getCurrentPattern();
+    match.enemyFacing = match.heroTile >= match.enemyTile ? 1 : -1;
+    match.dangerTiles = computeEnemyDangerTiles(
+      match.enemyTile,
+      match.heroTile,
+      wave,
+      pattern,
+      match.enemyStunned
+    );
   }
 
   function startNewGame() {
-    clearVisualEffectsImmediately();
     match = createFreshMatchState("PLAYING");
+    clearVisualEffectsImmediately();
     syncAllUI();
-  }
-
-  function resetToReadyOrRestart() {
-    // 성공/실패/진행 중 언제든 현재 판 상태를 완전히 초기화해 새 판 시작 (T02-C08, C09, C22)
-    startNewGame();
   }
 
   function finishMatch(outcome, reason) {
@@ -1027,16 +1240,16 @@
     if (outcome === "VICTORY") {
       const hpBonus = match.heroHp * 4;
       const speedBonus = Math.max(0, Math.round((90000 - match.elapsedMs) / 250));
-      match.score += 350 + hpBonus + speedBonus;
-      match.lastLog = `승리! 3웨이브 보스 [심연의 암흑룡] 격파 완료! 최종 점수 ${match.score}점`;
+      match.score += 360 + hpBonus + speedBonus;
+      match.lastLog = `승리! 3웨이브 보스 [심연의 암흑룡] 격파! 최종 점수 ${match.score}점`;
       SoundEngine.triggerEventSound("victory");
-      spawnEventVisual("ultimate", "VICTORY!", 380, 96, "#facc15");
+      spawnShockwave(getTileCenterX(match.heroTile), 146, "#facc15", 92);
+      spawnFloatingText("VICTORY!", 390, 96, "#facc15", true);
     } else {
-      match.lastLog = `패배 (${reason}) — 다시 시작(Enter 또는 R)으로 새 판에 도전하세요.`;
+      match.lastLog = `패배 (${reason}) — 새 판 다시 시작하기(Enter 또는 R)로 재도전하세요.`;
       SoundEngine.triggerEventSound("defeat");
     }
 
-    // 영구 기록 갱신 및 저장 (T02-C23)
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
     persisted.totalRuns += 1;
     if (outcome === "VICTORY") {
@@ -1076,7 +1289,48 @@
     syncAllUI();
   }
 
-  function advanceEnemyOrVictory(hero, turnNotes) {
+  function applyKnockbackToEnemy(pushDir, steps, turnNotes) {
+    if (steps <= 0 || match.enemyHp <= 0) {
+      return;
+    }
+    let hitWall = false;
+    for (let s = 0; s < steps; s += 1) {
+      const nextTile = match.enemyTile + pushDir;
+      if (nextTile < 0 || nextTile >= GAME_CONFIG.tileCount) {
+        hitWall = true;
+        break;
+      }
+      if (nextTile === match.heroTile) {
+        const skipTile = nextTile + pushDir;
+        if (skipTile < 0 || skipTile >= GAME_CONFIG.tileCount) {
+          hitWall = true;
+          break;
+        }
+        match.enemyTile = skipTile;
+      } else {
+        match.enemyTile = nextTile;
+      }
+    }
+
+    if (hitWall) {
+      const wallDmg = GAME_CONFIG.wallSlamBonusDmg;
+      match.enemyHp = Math.max(0, match.enemyHp - wallDmg);
+      match.enemyStunned = true;
+      match.score += wallDmg * 5;
+      turnNotes.push(`벽 충돌! +${wallDmg} 추가 피해 & 기절`);
+      SoundEngine.triggerEventSound("wallSlam");
+      const ex = getTileCenterX(match.enemyTile);
+      spawnShockwave(ex, 152, "#f43f5e", 52);
+      spawnSparks(ex, 150, -pushDir, 12, "#facc15", 1.2);
+      spawnFloatingText(`벽 충돌 -${wallDmg}!`, ex, 92, "#f43f5e", true);
+      if (!persisted.settings.reduceMotion) {
+        visual.shakeMs = 200;
+        visual.shakeAmp = 5;
+      }
+    }
+  }
+
+  function checkWaveAdvanceOrVictory(hero, turnNotes) {
     if (match.enemyHp > 0) {
       return false;
     }
@@ -1090,156 +1344,387 @@
       return true;
     }
 
-    // 다음 웨이브 즉시 전환 (애니메이션 블로킹 없이 연속 입력 완벽 호환 T02-C12)
     match.waveIndex += 1;
     const nextWave = getCurrentWave();
     match.enemyHp = nextWave.maxHp;
     match.enemyMaxHp = nextWave.maxHp;
-    match.enemyIntentIndex = 0;
+    match.enemyPatternIndex = 0;
     match.enemyStunned = false;
+    match.backstabReady = false;
+    // 다음 웨이브 적은 영웅 반대편 원거리 타일에 출현
+    match.enemyTile = match.heroTile <= 3 ? GAME_CONFIG.tileCount - 1 : 0;
+    match.enemyFacing = match.heroTile >= match.enemyTile ? 1 : -1;
+    if (!persisted.settings.reduceMotion) {
+      visual.enemyVisualX = getTileCenterX(match.enemyTile);
+    }
+
     const healed = Math.min(hero.maxHp - match.heroHp, GAME_CONFIG.waveClearHeal);
     match.heroHp += healed;
     turnNotes.push(`Wave ${clearedWave.waveNumber} 돌파(+${healed} HP)! [${nextWave.name}] 등장!`);
+    spawnShockwave(getTileCenterX(match.enemyTile), 152, "#38bdf8", 64);
     return false;
   }
 
   function executePlayerAction(actionType) {
-    // 일시정지 또는 종료 상태에서는 진행 차단 (T02-C07, T02-C15)
     if (match.phase === "PAUSED" || match.phase === "VICTORY" || match.phase === "DEFEAT") {
       return false;
     }
 
-    // 대기 상태에서 핵심 조작 버튼을 누르면 즉시 전투 개시 후 첫 행동 반영
     if (match.phase === "READY") {
       match = createFreshMatchState("PLAYING");
+      clearVisualEffectsImmediately();
     }
 
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
     const wave = getCurrentWave();
-    const intent = getCurrentIntent();
+    const pattern = getCurrentPattern();
+    const currentDangerSnapshot = [...match.dangerTiles];
+    const heroStartTile = match.heroTile;
 
-    // 핵심 조작 1회 = 행동 반영 카운트 정확히 +1 (T02-C06, T02-C12)
+    // 핵심 조작 1회 = 행동 반영 횟수 정확히 +1 (T02-C06, C12)
     match.actionCount += 1;
     match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
 
     let playerGuarding = false;
     let brokeCharge = false;
+    let dodgedByUlt = false;
     const turnNotes = [];
 
-    if (actionType === "attack") {
+    const dirToEnemy = match.enemyTile >= match.heroTile ? 1 : -1;
+    const dist = Math.abs(match.enemyTile - match.heroTile);
+
+    if (actionType === "moveLeft" || actionType === "moveRight") {
+      const moveDir = actionType === "moveRight" ? 1 : -1;
+      match.heroFacing = moveDir;
+      const targetTile = match.heroTile + moveDir;
+      match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
+      match.score += 10;
+
+      if (targetTile === match.enemyTile) {
+        // 적 너머 반대편으로 교차 대시 (Cross-Dash)
+        const crossTile = match.enemyTile + moveDir;
+        if (crossTile >= 0 && crossTile < GAME_CONFIG.tileCount) {
+          spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, moveDir, hero.slashColor);
+          spawnAfterimage(hero.id, getTileCenterX(match.enemyTile) - 36, 114, moveDir, hero.slashColor);
+          match.heroTile = crossTile;
+          match.heroFacing = -moveDir; // 착지 후 적 등 뒤를 바라봄
+          match.backstabReady = true;
+          turnNotes.push(`교차 대시! 적 등 뒤(${crossTile + 1}번 칸) 착지 · 급습 준비`);
+          SoundEngine.triggerEventSound("dash");
+          spawnSparks(getTileCenterX(crossTile), 165, -moveDir, 8, hero.slashColor, 0.9);
+          spawnFloatingText("교차 대시!", getTileCenterX(crossTile), 102, "#38bdf8", false);
+        } else {
+          // 적이 벽 끝에 붙어 있어 넘을 수 없을 때는 제자리 페인트 스텝 + MP+1
+          turnNotes.push(`벽 끝 압박 스텝 (마나 +1)`);
+          SoundEngine.triggerEventSound("step");
+          spawnSparks(getTileCenterX(match.heroTile), 174, -moveDir, 5, "#cbd5e1", 0.7);
+        }
+      } else if (targetTile >= 0 && targetTile < GAME_CONFIG.tileCount) {
+        spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, moveDir, "#93c5fd");
+        match.heroTile = targetTile;
+        turnNotes.push(`${moveDir > 0 ? "우측" : "좌측"} 이동(${targetTile + 1}번 칸 · MP +1)`);
+        SoundEngine.triggerEventSound("step");
+        spawnSparks(getTileCenterX(targetTile), 180, -moveDir, 5, "#cbd5e1", 0.65);
+      } else {
+        turnNotes.push(`벽 끝 기세 정돈(${match.heroTile + 1}번 칸 · MP +1)`);
+        SoundEngine.triggerEventSound("step");
+        spawnSparks(getTileCenterX(match.heroTile), 178, -moveDir, 5, "#cbd5e1", 0.65);
+      }
+    } else if (actionType === "attack") {
+      match.heroFacing = dirToEnemy;
+
+      // 거리가 2칸 이상이면 자동으로 최대 1칸 적 방향으로 돌진 후 베기
+      if (dist > 1) {
+        const dashTile = match.heroTile + dirToEnemy;
+        if (dashTile !== match.enemyTile && dashTile >= 0 && dashTile < GAME_CONFIG.tileCount) {
+          spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, dirToEnemy, hero.slashColor);
+          match.heroTile = dashTile;
+        }
+      }
+
+      const newDist = Math.abs(match.enemyTile - match.heroTile);
       let dmg = hero.attackDmg;
-      if (intent.type === "guard") {
-        dmg = Math.max(4, Math.round(dmg * hero.armorPierceRatio));
-        turnNotes.push(`${hero.name} 기본 공격(${dmg} 관통 피해)`);
-      } else if (intent.type === "charge") {
+      if (newDist > 1) {
+        dmg = Math.max(8, Math.round(dmg * 0.85)); // 원거리 검기 파동 보정
+      }
+
+      const isBackstab = match.backstabReady;
+      if (isBackstab) {
+        dmg = Math.round(dmg * (1 + GAME_CONFIG.backstabBonusRatio));
+        match.backstabReady = false;
+      }
+
+      if (pattern.type === "guard") {
+        dmg = Math.max(5, Math.round(dmg * hero.armorPierceRatio));
+        turnNotes.push(`검기 관통(${dmg} 피해)`);
+      } else if (pattern.type === "charge") {
         dmg += hero.breakBonusDmg;
         brokeCharge = true;
-        turnNotes.push(`차징 파쇄! ${dmg} 치명 피해 & 적 기절`);
+        turnNotes.push(`차징 파쇄 검기! ${dmg} 피해 & 기절`);
       } else {
-        turnNotes.push(`${hero.name} 기본 공격(${dmg} 피해)`);
+        turnNotes.push(`${isBackstab ? "등 뒤 급습! " : ""}검기 공격(${dmg} 피해)`);
       }
 
       match.enemyHp = Math.max(0, match.enemyHp - dmg);
       match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
-      match.score += dmg * 3;
+      match.score += dmg * 3 + (isBackstab ? 25 : 0);
 
+      const ex = getTileCenterX(match.enemyTile);
+      const hx = getTileCenterX(match.heroTile);
       if (!persisted.settings.reduceMotion) {
-        visual.heroLungeMs = 190;
+        visual.heroLungeOffsetX = dirToEnemy * 22;
+        visual.enemyHitFlashMs = 150;
+        visual.shakeMs = 130;
+        visual.shakeAmp = isBackstab ? 4 : 2.5;
       }
-      SoundEngine.triggerEventSound("attack");
-      spawnEventVisual("attack", `-${dmg}`, 565, 92, "#facc15");
+      if (newDist > 1) {
+        spawnProjectile(hx, ex, 152, hero.slashColor, 14);
+      }
+      spawnSlashArc(ex - dirToEnemy * 10, 152, dirToEnemy, hero.slashColor, 42);
+      spawnSparks(ex, 150, dirToEnemy, isBackstab ? 13 : 9, "#facc15", 1.1);
+      spawnFloatingText(isBackstab ? `급습 -${dmg}!` : `-${dmg}`, ex, 106, isBackstab ? "#facc15" : "#ffffff", isBackstab);
+      SoundEngine.triggerEventSound("slash");
+    } else if (actionType === "skill") {
+      match.heroFacing = dirToEnemy;
+      if (match.heroMp >= GAME_CONFIG.skillCost) {
+        match.heroMp -= GAME_CONFIG.skillCost;
+        let dmg = hero.skillDmg;
+        if (match.backstabReady) {
+          dmg = Math.round(dmg * (1 + GAME_CONFIG.backstabBonusRatio));
+          match.backstabReady = false;
+        }
+        if (pattern.type === "charge") {
+          dmg += hero.breakBonusDmg;
+          brokeCharge = true;
+        }
+
+        match.enemyHp = Math.max(0, match.enemyHp - dmg);
+        match.score += dmg * 3 + 20;
+
+        let healMsg = "";
+        if (hero.skillHeal > 0) {
+          const healed = Math.min(hero.maxHp - match.heroHp, hero.skillHeal);
+          match.heroHp += healed;
+          if (healed > 0) healMsg = ` · +${healed} HP`;
+        }
+
+        const hx = getTileCenterX(match.heroTile);
+        const ex = getTileCenterX(match.enemyTile);
+
+        if (hero.id === "cat") {
+          // 고양이는 스킬로 적 뒤로 관통 돌진까지 수행
+          const behindEnemy = match.enemyTile + dirToEnemy;
+          spawnAfterimage(hero.id, hx - 36, 122, dirToEnemy, hero.projColor);
+          if (behindEnemy >= 0 && behindEnemy < GAME_CONFIG.tileCount) {
+            match.heroTile = behindEnemy;
+            match.heroFacing = -dirToEnemy;
+          }
+        } else {
+          spawnProjectile(hx, ex, 150, hero.projColor, 18);
+        }
+
+        if (!persisted.settings.reduceMotion) {
+          visual.heroLungeOffsetX = dirToEnemy * 24;
+          visual.enemyHitFlashMs = 170;
+          visual.shakeMs = 150;
+          visual.shakeAmp = 3.5;
+        }
+        spawnSlashArc(ex, 152, dirToEnemy, hero.projColor, 48);
+        spawnShockwave(ex, 152, hero.projColor, 44);
+        spawnSparks(ex, 148, dirToEnemy, 12, hero.projColor, 1.15);
+        spawnFloatingText(`${hero.skillName} -${dmg}`, ex, 102, hero.projColor, true);
+        SoundEngine.triggerEventSound("skill");
+
+        turnNotes.push(`[${hero.skillName}] ${dmg} 관통 피해 + 넉백${healMsg}`);
+
+        // 1칸 넉백 (벽 충돌 시 추가 피해 & 기절!)
+        applyKnockbackToEnemy(dirToEnemy, 1, turnNotes);
+      } else {
+        // 마나 부족 시 전술 마나 충전(+2 MP)으로 헛클릭 방지
+        const prevMp = match.heroMp;
+        match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 2);
+        const gained = match.heroMp - prevMp;
+        match.score += 12;
+        const hx = getTileCenterX(match.heroTile);
+        spawnShockwave(hx, 156, "#38bdf8", 38);
+        spawnFloatingText(`MP +${gained}`, hx, 108, "#38bdf8", false);
+        SoundEngine.triggerEventSound("focus");
+        turnNotes.push(`마나 충전(+${gained} MP → 스킬 준비 완료)`);
+      }
     } else if (actionType === "guard") {
       playerGuarding = true;
-      match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
-      if (!persisted.settings.reduceMotion) {
-        visual.heroGuardMs = 240;
-      }
+      match.heroFacing = dirToEnemy;
+      const prevMp = match.heroMp;
+      match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 2);
+      const gained = match.heroMp - prevMp;
+      const healed = Math.min(hero.maxHp - match.heroHp, hero.focusHeal);
+      match.heroHp += healed;
+      match.score += 14;
 
-      if (intent.type === "strike" || intent.type === "heavy") {
-        const reflect = hero.guardReflectDmg + (intent.type === "heavy" ? 5 : 0);
-        match.enemyHp = Math.max(0, match.enemyHp - reflect);
-        match.score += reflect * 4 + 15;
-        turnNotes.push(`패링 성공! 반격 ${reflect} 피해`);
-        SoundEngine.triggerEventSound("parry");
-        spawnEventVisual("parry", `반격 -${reflect}`, 565, 92, "#38bdf8");
-      } else {
-        match.score += 8;
-        turnNotes.push(`${hero.name} 방어 태세(기력 +1)`);
-        SoundEngine.triggerEventSound("parry");
-        spawnEventVisual("focus", "방어 태세", 195, 92, "#38bdf8");
+      if (!persisted.settings.reduceMotion) {
+        visual.heroGuardMs = 280;
       }
-    } else if (actionType === "special") {
-      if (match.heroMp >= GAME_CONFIG.maxMp) {
-        // 고유 필살기 발동 (방어 관통 + 차징 파쇄)
+      const hx = getTileCenterX(match.heroTile);
+      spawnShockwave(hx, 156, "#22c55e", 40);
+      spawnFloatingText(healed > 0 ? `방어 +${healed}HP` : `방어 +${gained}MP`, hx, 108, "#22c55e", false);
+      SoundEngine.triggerEventSound("focus");
+      turnNotes.push(`방어·집중(피해 -70%, MP +${gained}${healed > 0 ? `, +${healed} HP` : ""})`);
+    } else if (actionType === "ultimate") {
+      match.heroFacing = dirToEnemy;
+      if (match.heroMp >= GAME_CONFIG.ultCost) {
         match.heroMp = 0;
         let ultDmg = hero.ultDmg;
-        if (intent.type === "charge") {
+        if (match.backstabReady) {
+          ultDmg = Math.round(ultDmg * (1 + GAME_CONFIG.backstabBonusRatio));
+          match.backstabReady = false;
+        }
+        if (pattern.type === "charge") {
           ultDmg += hero.breakBonusDmg;
           brokeCharge = true;
         }
         match.enemyHp = Math.max(0, match.enemyHp - ultDmg);
-        match.score += ultDmg * 4 + 30;
-        turnNotes.push(`필살기 [${hero.ultName}]! ${ultDmg} 폭발 피해${brokeCharge ? " + 차징 파쇄!" : ""}`);
+        match.score += ultDmg * 4 + 40;
+
+        const hx = getTileCenterX(match.heroTile);
+        const ex = getTileCenterX(match.enemyTile);
         if (!persisted.settings.reduceMotion) {
-          visual.heroLungeMs = 240;
+          visual.heroLungeOffsetX = dirToEnemy * 28;
+          visual.enemyHitFlashMs = 220;
+          visual.screenFlashMs = 240;
+          visual.screenFlashColor = hero.slashColor;
+          visual.shakeMs = 240;
+          visual.shakeAmp = 6;
         }
+        spawnProjectile(hx, ex, 148, "#facc15", 24);
+        spawnSlashArc(ex, 148, dirToEnemy, "#facc15", 60);
+        spawnSlashArc(ex, 148, -dirToEnemy, hero.slashColor, 54);
+        spawnShockwave(ex, 152, "#facc15", 72);
+        spawnSparks(ex, 148, dirToEnemy, 18, "#facc15", 1.35);
+        spawnFloatingText(`${hero.ultName} -${ultDmg}!`, ex, 88, "#facc15", true);
         SoundEngine.triggerEventSound("ultimate");
-        spawnEventVisual("ultimate", `필살 -${ultDmg}!`, 565, 82, "#f43f5e");
+
+        turnNotes.push(`필살기 [${hero.ultName}]! ${ultDmg} 폭발 피해${brokeCharge ? " + 차징 파쇄" : ""}`);
+        applyKnockbackToEnemy(dirToEnemy, 2, turnNotes);
       } else {
-        // 기력 미충족 시 기력 집중 (+2 MP & 체력 회복)
-        const prevMp = match.heroMp;
-        match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 2);
-        const gainedMp = match.heroMp - prevMp;
-        const healAmt = Math.min(hero.maxHp - match.heroHp, hero.focusHeal);
-        match.heroHp += healAmt;
+        // 4 MP 미만 시 긴급 백스텝 회피 (+1 MP)
+        dodgedByUlt = true;
+        const backDir = -dirToEnemy;
+        const safeTile = Math.max(0, Math.min(GAME_CONFIG.tileCount - 1, match.heroTile + backDir));
+        if (safeTile !== match.enemyTile) {
+          spawnAfterimage(hero.id, getTileCenterX(match.heroTile) - 36, 122, backDir, "#93c5fd");
+          match.heroTile = safeTile;
+        }
+        match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
         match.score += 12;
-        turnNotes.push(`기력 집중(MP +${gainedMp}${healAmt > 0 ? `, 체력 +${healAmt}` : ""})`);
-        SoundEngine.triggerEventSound("focus");
-        spawnEventVisual("focus", healAmt > 0 ? `+${healAmt} HP` : `MP +${gainedMp}`, 195, 88, "#10b981");
+        SoundEngine.triggerEventSound("dash");
+        spawnFloatingText("긴급 백스텝!", getTileCenterX(match.heroTile), 106, "#38bdf8", false);
+        turnNotes.push(`긴급 회피(${match.heroTile + 1}번 칸 이동 · MP +1)`);
       }
     } else {
       return false;
     }
 
-    // 적 체력 0 확인 및 웨이브 돌파/최종 승리 판정
-    if (advanceEnemyOrVictory(hero, turnNotes)) {
+    // 1) 적 처치 시 다음 웨이브 또는 최종 승리 전환
+    if (checkWaveAdvanceOrVictory(hero, turnNotes)) {
       return true;
     }
 
-    // 적 응수 처리 (웨이브가 방금 바뀐 경우가 아닐 때만 기존 적 행동 수행)
-    const sameWaveStillAlive = getCurrentWave().waveNumber === wave.waveNumber;
-    if (sameWaveStillAlive) {
+    // 2) 적 턴 응수 처리 (웨이브가 바뀌지 않은 경우)
+    const sameWave = getCurrentWave().waveNumber === wave.waveNumber;
+    if (sameWave) {
       if (brokeCharge) {
         match.enemyStunned = true;
-        match.enemyIntentIndex += 1;
-      } else if (intent.type === "stunned") {
+        match.enemyPatternIndex += 1;
+      } else if (pattern.type === "stunned") {
         match.enemyStunned = false;
-        turnNotes.push(`${wave.name} 기절 해제`);
-        match.enemyIntentIndex += 1;
-      } else if (intent.type === "charge") {
+        turnNotes.push(`${wave.name} 기절 회복`);
+        match.enemyPatternIndex += 1;
+      } else if (pattern.type === "charge") {
         turnNotes.push(`${wave.name} 강공격 에너지 충전 완료!`);
-        match.enemyIntentIndex += 1;
+        match.enemyPatternIndex += 1;
       } else {
-        let incoming = intent.scaledDmg;
-        if (playerGuarding) {
-          incoming = Math.max(1, Math.round(incoming * (1 - GAME_CONFIG.guardDamageReduction)));
-        }
-        if (incoming > 0) {
-          match.heroHp = Math.max(0, match.heroHp - incoming);
+        const heroStillInDanger = currentDangerSnapshot.includes(match.heroTile);
+        const scaledDmg = getScaledPatternDmg(pattern);
+
+        if (pattern.type === "guard" && (actionType === "attack" || actionType === "skill")) {
+          // 방패 경계 중인 적을 근접 타격 시 반격 소폭 피해
+          let recoil = scaledDmg;
+          if (playerGuarding) recoil = Math.max(1, Math.round(recoil * 0.3));
+          match.heroHp = Math.max(0, match.heroHp - recoil);
           if (!persisted.settings.reduceMotion) {
-            visual.enemyLungeMs = 180;
+            visual.heroHitFlashMs = 120;
           }
-          spawnEventVisual(playerGuarding ? "focus" : "enemyHit", `-${incoming}`, 195, 108, "#ef4444");
-          turnNotes.push(`${wave.name} 공격(${incoming} 피해)`);
+          spawnFloatingText(`반격 -${recoil}`, getTileCenterX(match.heroTile), 112, "#fb7185", false);
+          turnNotes.push(`${wave.name} 방패 반격(${recoil} 피해)`);
+        } else if (heroStillInDanger && scaledDmg > 0) {
+          let incoming = scaledDmg;
+          if (playerGuarding) {
+            incoming = Math.max(1, Math.round(incoming * (1 - GAME_CONFIG.guardDamageReduction)));
+            // 방어 상태에서 근접 피격 시 추가 반격 검기!
+            if (dist <= 1) {
+              const counterDmg = hero.guardReflectDmg;
+              match.enemyHp = Math.max(0, match.enemyHp - counterDmg);
+              match.score += counterDmg * 4 + 18;
+              const ex = getTileCenterX(match.enemyTile);
+              spawnSlashArc(ex, 152, dirToEnemy, "#38bdf8", 40);
+              spawnFloatingText(`패링 -${counterDmg}!`, ex, 98, "#38bdf8", true);
+              SoundEngine.triggerEventSound("parry");
+              turnNotes.push(`패링 반격(${counterDmg} 피해)`);
+              if (checkWaveAdvanceOrVictory(hero, turnNotes)) {
+                return true;
+              }
+            }
+          }
+
+          match.heroHp = Math.max(0, match.heroHp - incoming);
+          const hx = getTileCenterX(match.heroTile);
+          const ex = getTileCenterX(match.enemyTile);
+          if (!persisted.settings.reduceMotion) {
+            visual.enemyLungeOffsetX = (match.heroTile >= match.enemyTile ? 1 : -1) * 20;
+            visual.heroHitFlashMs = 160;
+            visual.shakeMs = playerGuarding ? 90 : 180;
+            visual.shakeAmp = playerGuarding ? 2 : 4.5;
+          }
+          if (pattern.type === "breath" || pattern.isMeteor) {
+            spawnProjectile(ex, hx, 150, "#f43f5e", 20);
+          }
+          spawnSlashArc(hx, 152, match.heroTile >= match.enemyTile ? 1 : -1, "#f43f5e", 42);
+          spawnSparks(hx, 152, match.heroTile >= match.enemyTile ? 1 : -1, 10, "#f43f5e", 1.0);
+          spawnFloatingText(`-${incoming}`, hx, 114, "#ef4444", !playerGuarding);
+          if (!playerGuarding) {
+            SoundEngine.triggerEventSound("enemyHit");
+          }
+          turnNotes.push(`${wave.name} 피격(${incoming} 피해)`);
+        } else if (scaledDmg > 0) {
+          // 위험 타일 밖으로 이동·회피 성공!
+          const movedAway = match.heroTile !== heroStartTile || dodgedByUlt;
+          if (movedAway && currentDangerSnapshot.length > 0) {
+            match.score += 30;
+            spawnFloatingText("MISS! 회피 +30", getTileCenterX(match.heroTile), 104, "#22c55e", false);
+            SoundEngine.triggerEventSound("dodge");
+            turnNotes.push(`위험 타일 회피 성공!(+30점)`);
+          } else {
+            turnNotes.push(`${wave.name} 공격 빗나감`);
+          }
         }
-        match.enemyIntentIndex += 1;
+
+        // 공격 턴이 끝난 뒤 원거리 적이 거리를 좁히려 1칸 추적 (단, 기절이 아닐 때)
+        if (!match.enemyStunned && Math.abs(match.enemyTile - match.heroTile) > 2 && !pattern.isMeteor) {
+          const stepDir = match.heroTile > match.enemyTile ? 1 : -1;
+          const nextEnemyTile = match.enemyTile + stepDir;
+          if (nextEnemyTile !== match.heroTile && nextEnemyTile >= 0 && nextEnemyTile < GAME_CONFIG.tileCount) {
+            match.enemyTile = nextEnemyTile;
+          }
+        }
+
+        match.enemyPatternIndex += 1;
       }
     }
 
     if (match.heroHp <= 0) {
       const failWave = getCurrentWave();
       const causeLabel =
-        intent.type === "heavy"
+        pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor
           ? `Wave ${failWave.waveNumber} ${failWave.name} 강공격 피격`
           : `Wave ${failWave.waveNumber} ${failWave.name} 전투 불능`;
       finishMatch("DEFEAT", causeLabel);
@@ -1247,6 +1732,7 @@
     }
 
     match.turn += 1;
+    refreshEnemyTelegraph();
     match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
     syncAllUI();
     return true;
@@ -1261,11 +1747,18 @@
     match.heroHp = Math.max(0, match.heroHp - timeoutDmg);
     match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
     match.turn += 1;
-    match.enemyIntentIndex += 1;
+    match.enemyPatternIndex += 1;
     match.enemyStunned = false;
+    refreshEnemyTelegraph();
 
-    spawnEventVisual("enemyHit", `시간초과 -${timeoutDmg}`, 195, 96, "#ef4444");
-    SoundEngine.triggerEventSound("attack");
+    const hx = getTileCenterX(match.heroTile);
+    if (!persisted.settings.reduceMotion) {
+      visual.heroHitFlashMs = 180;
+      visual.shakeMs = 160;
+      visual.shakeAmp = 4;
+    }
+    spawnFloatingText(`시간초과 -${timeoutDmg}`, hx, 104, "#ef4444", true);
+    SoundEngine.triggerEventSound("enemyHit");
 
     if (match.heroHp <= 0) {
       finishMatch("DEFEAT", `Wave ${wave.waveNumber} 턴 제한 시간 초과 기습 피해`);
@@ -1277,7 +1770,7 @@
   }
 
   /* =========================================================================
-   * 9. 일시정지 · 포커스 보호 · 설정 옵션 · 저장 초기화 제어
+   * 10. 일시정지 · 포커스 보호 · 옵션 토글 · 저장소 초기화
    * ========================================================================= */
   function togglePause() {
     if (match.phase === "PLAYING") {
@@ -1319,15 +1812,15 @@
       message: "저장 데이터를 기본값으로 초기화했습니다."
     };
 
-    clearVisualEffectsImmediately();
     match = createFreshMatchState("READY");
+    clearVisualEffectsImmediately();
     match.lastLog = "보존 기록과 현재 판 상태가 모두 기본값으로 초기화되었습니다.";
     renderHeaderMascot();
     syncAllUI();
   }
 
   /* =========================================================================
-   * 10. UI 상태 동기화 및 스테이지 캔버스 렌더링
+   * 11. UI 상태 동기화
    * ========================================================================= */
   function formatElapsed(ms) {
     const totalTenths = Math.floor(Math.max(0, ms) / 100);
@@ -1338,149 +1831,20 @@
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
   }
 
-  function syncAllUI() {
-    const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
-    const selectedHero = getSelectedHero();
-
-    document.body.classList.toggle("reduce-motion", persisted.settings.reduceMotion);
-    dom.difficultyChip.textContent = `적 공격 배율 ${GAME_CONFIG.enemyAtkMultiplier.toFixed(2)}x`;
-
-    // 상단 유틸 버튼
-    const isPaused = match.phase === "PAUSED";
-    dom.btnPause.setAttribute("aria-pressed", isPaused ? "true" : "false");
-    dom.btnPause.textContent = isPaused ? "재개하기 (P)" : "일시정지 (P)";
-
-    dom.btnMute.setAttribute("aria-pressed", persisted.settings.muted ? "true" : "false");
-    dom.btnMute.textContent = persisted.settings.muted ? "효과음: 꺼짐 (M)" : "효과음: 켜짐 (M)";
-
-    dom.btnMotion.setAttribute("aria-pressed", persisted.settings.reduceMotion ? "true" : "false");
-    dom.btnMotion.textContent = persisted.settings.reduceMotion ? "움직임 줄이기: 켜짐" : "움직임 줄이기: 꺼짐";
-
-    // 상태 배지 (T02-C05)
-    dom.stateBadge.className = "state-badge";
-    if (match.phase === "READY") {
-      dom.stateBadge.classList.add("state-ready");
-      dom.stateBadge.textContent = "대기 · 영웅 선택";
-    } else if (match.phase === "PLAYING") {
-      dom.stateBadge.classList.add("state-playing");
-      dom.stateBadge.textContent = match.windowFocused
-        ? `진행 중 · Wave ${match.waveIndex + 1}`
-        : "포커스 보호 · 대기";
-    } else if (match.phase === "PAUSED") {
-      dom.stateBadge.classList.add("state-paused");
-      dom.stateBadge.textContent = "일시정지됨";
-    } else if (match.phase === "VICTORY") {
-      dom.stateBadge.classList.add("state-victory");
-      dom.stateBadge.textContent = "성공 (VICTORY)";
-    } else {
-      dom.stateBadge.classList.add("state-defeat");
-      dom.stateBadge.textContent = "실패 (DEFEAT)";
-    }
-
-    dom.hudWave.textContent = `${match.waveIndex + 1} / ${WAVES.length}`;
-    dom.hudTurn.textContent = String(match.turn);
-    dom.hudActions.textContent = String(match.actionCount);
-    dom.hudScore.textContent = String(match.score);
-    updateTimerDOM();
-
-    // 오버레이 카드 표시 전환
-    if (match.phase === "PLAYING") {
-      dom.stageOverlay.hidden = true;
-    } else {
-      dom.stageOverlay.hidden = false;
-      if (match.phase === "READY") {
-        dom.overlayKicker.textContent = "SOLO DUNGEON CHALLENGE";
-        dom.overlayTitle.textContent = `[${selectedHero.name}] 출격 준비 완료`;
-        dom.overlayDesc.textContent = `${selectedHero.category} — ${selectedHero.traitText}. 전투 시작을 누르거나 1·2·3 키로 바로 시작하세요.`;
-        dom.btnOverlayPrimary.textContent = "▶ 선택한 영웅으로 전투 시작 (Enter)";
-      } else if (match.phase === "PAUSED") {
-        dom.overlayKicker.textContent = "GAME PAUSED";
-        dom.overlayTitle.textContent = "전투가 일시정지되었습니다";
-        dom.overlayDesc.textContent = `현재 Wave ${match.waveIndex + 1}, 턴 ${match.turn}, 남은 턴 시간 ${(
-          match.turnRemainingMs / 1000
-        ).toFixed(1)}초 상태로 멈춰 있습니다.`;
-        dom.btnOverlayPrimary.textContent = "▶ 멈춘 시점부터 재개하기 (Enter / P)";
-      } else if (match.phase === "VICTORY") {
-        dom.overlayKicker.textContent = "DUNGEON CLEARED · 성공";
-        dom.overlayTitle.textContent = `승리! 최종 점수 ${match.score}점 달성`;
-        dom.overlayDesc.textContent = `${hero.name} 영웅으로 ${match.turn}턴(${(match.elapsedMs / 1000).toFixed(
-          1
-        )}초) 만에 심연의 암흑룡을 격파했습니다!`;
-        dom.btnOverlayPrimary.textContent = "↻ 새 판 다시 시작하기 (Enter / R)";
-      } else {
-        dom.overlayKicker.textContent = "CHALLENGE FAILED · 실패";
-        dom.overlayTitle.textContent = `패배 — ${match.endReason}`;
-        dom.overlayDesc.textContent = `도달 Wave ${match.waveIndex + 1}/3 · 기록 점수 ${match.score}점 · 다시 시작하면 현재 판 상태가 초기화됩니다.`;
-        dom.btnOverlayPrimary.textContent = "↻ 새 판 다시 시작하기 (Enter / R)";
-      }
-    }
-
-    dom.battleLogText.textContent = match.lastLog;
-    dom.selectedHeroSummary.textContent = `선택됨: ${selectedHero.name} (${selectedHero.category})`;
-
-    // 영웅 로스터 선택 표시
-    const cards = dom.heroRoster.querySelectorAll(".hero-card");
-    cards.forEach((card) => {
-      const checked = card.dataset.heroId === persisted.selectedHeroId;
-      card.setAttribute("aria-checked", checked ? "true" : "false");
-    });
-
-    // MP 및 커맨드 카드 설명 업데이트
-    const activeHero = match.phase === "READY" ? selectedHero : hero;
-    const filledGems = "◆".repeat(match.heroMp);
-    const emptyGems = "◇".repeat(Math.max(0, GAME_CONFIG.maxMp - match.heroMp));
-    dom.mpIndicator.textContent = `현재 기력(MP): ${filledGems}${emptyGems} (${match.heroMp} / ${GAME_CONFIG.maxMp})`;
-
-    dom.cmdAttackDesc.textContent = `적에게 ${activeHero.attackDmg} 피해 · 차징 적 타격 시 +${activeHero.breakBonusDmg} 파쇄 기절`;
-    dom.cmdGuardDesc.textContent = `피해 70% 감소 · 적 공격 패링 시 ${activeHero.guardReflectDmg}~${
-      activeHero.guardReflectDmg + 5
-    } 반격 피해`;
-
-    const ultReady = match.heroMp >= GAME_CONFIG.maxMp;
-    dom.cmdSpecial.classList.toggle("ult-ready", ultReady);
-    if (ultReady) {
-      dom.cmdSpecialName.textContent = activeHero.ultName;
-      dom.cmdSpecialBadge.textContent = "필살 · 3MP";
-      dom.cmdSpecialDesc.textContent = `방어를 무시하고 ${activeHero.ultDmg} 폭발 피해 (차징 적 기절 보너스)`;
-    } else {
-      dom.cmdSpecialName.textContent = "기력 집중";
-      dom.cmdSpecialBadge.textContent = `기력 +2 · 체력 +${activeHero.focusHeal}`;
-      dom.cmdSpecialDesc.textContent = `기력을 채우고 체력 ${activeHero.focusHeal} 회복 (3 MP 달성 시 고유 필살기 활성화)`;
-    }
-
-    // 저장소 상태 및 영구 전적 표시 (T02-C23 ~ C25)
-    dom.storageStatusBadge.className = "storage-badge";
-    if (storageStatus.code === "recovered") {
-      dom.storageStatusBadge.classList.add("storage-recovered");
-      dom.storageStatusBadge.textContent = "손상 복구됨";
-    } else if (storageStatus.code === "default") {
-      dom.storageStatusBadge.classList.add("storage-default");
-      dom.storageStatusBadge.textContent = "기본값 적용";
-    } else {
-      dom.storageStatusBadge.classList.add("storage-ok");
-      dom.storageStatusBadge.textContent = "저장소 정상";
-    }
-    dom.storageNote.textContent = storageStatus.message;
-
-    dom.statBestScore.textContent = `${persisted.bestScore}점`;
-    dom.statTotalClears.textContent = `${persisted.totalClears}회`;
-    dom.statTotalRuns.textContent = `${persisted.totalRuns}판`;
-    dom.statLastOutcome.textContent = persisted.lastOutcome;
-
-    dom.btnToggleHistory.textContent = dom.historyDrawer.hidden
-      ? `플레이 기록 표 보기 (${persisted.runHistory.length}건)`
-      : `플레이 기록 표 닫기 (${persisted.runHistory.length}건)`;
-
-    renderHistoryTable();
-    renderBattleStage();
-  }
-
   function updateTimerDOM() {
     const ratio = Math.max(0, Math.min(1, match.turnRemainingMs / GAME_CONFIG.turnTimeLimitMs));
     dom.hudTurnTimer.textContent = `${(match.turnRemainingMs / 1000).toFixed(1)}s`;
     dom.turnTimerFill.style.width = `${(ratio * 100).toFixed(1)}%`;
     dom.turnTimerFill.classList.toggle("is-urgent", match.turnRemainingMs <= 3500);
     dom.hudElapsed.textContent = formatElapsed(match.elapsedMs);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
   function renderHistoryTable() {
@@ -1507,16 +1871,151 @@
       .join("");
   }
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function syncAllUI() {
+    const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
+    const selectedHero = getSelectedHero();
+
+    document.body.classList.toggle("reduce-motion", persisted.settings.reduceMotion);
+    dom.difficultyChip.textContent = `적 공격 배율 ${GAME_CONFIG.enemyAtkMultiplier.toFixed(2)}x`;
+
+    const isPaused = match.phase === "PAUSED";
+    dom.btnPause.setAttribute("aria-pressed", isPaused ? "true" : "false");
+    dom.btnPause.textContent = isPaused ? "재개하기 (P)" : "일시정지 (P)";
+
+    dom.btnMute.setAttribute("aria-pressed", persisted.settings.muted ? "true" : "false");
+    dom.btnMute.textContent = persisted.settings.muted ? "효과음: 꺼짐 (M)" : "효과음: 켜짐 (M)";
+
+    dom.btnMotion.setAttribute("aria-pressed", persisted.settings.reduceMotion ? "true" : "false");
+    dom.btnMotion.textContent = persisted.settings.reduceMotion ? "움직임 줄이기: 켜짐" : "움직임 줄이기: 꺼짐";
+
+    dom.stateBadge.className = "state-badge";
+    if (match.phase === "READY") {
+      dom.stateBadge.classList.add("state-ready");
+      dom.stateBadge.textContent = "대기 · 영웅 선택";
+    } else if (match.phase === "PLAYING") {
+      dom.stateBadge.classList.add("state-playing");
+      dom.stateBadge.textContent = match.windowFocused
+        ? `진행 중 · Wave ${match.waveIndex + 1}`
+        : "포커스 보호 · 대기";
+    } else if (match.phase === "PAUSED") {
+      dom.stateBadge.classList.add("state-paused");
+      dom.stateBadge.textContent = "일시정지됨";
+    } else if (match.phase === "VICTORY") {
+      dom.stateBadge.classList.add("state-victory");
+      dom.stateBadge.textContent = "성공 (VICTORY)";
+    } else {
+      dom.stateBadge.classList.add("state-defeat");
+      dom.stateBadge.textContent = "실패 (DEFEAT)";
+    }
+
+    dom.hudWave.textContent = `${match.waveIndex + 1} / ${WAVES.length}`;
+    dom.hudTurn.textContent = String(match.turn);
+    dom.hudActions.textContent = String(match.actionCount);
+    dom.hudScore.textContent = String(match.score);
+    updateTimerDOM();
+
+    if (match.phase === "PLAYING") {
+      dom.stageOverlay.hidden = true;
+    } else {
+      dom.stageOverlay.hidden = false;
+      if (match.phase === "READY") {
+        dom.overlayKicker.textContent = "SOLO SIDE-SCROLLING TURN ARENA";
+        dom.overlayTitle.textContent = `[${selectedHero.name}] 출격 준비 완료`;
+        dom.overlayDesc.textContent = `${selectedHero.originTag}·${selectedHero.category} — ←·→로 위험 타일을 피하고 Z·X·C·V로 보스를 격파하세요.`;
+        dom.btnOverlayPrimary.textContent = "▶ 선택한 영웅으로 전투 시작 (Enter)";
+      } else if (match.phase === "PAUSED") {
+        dom.overlayKicker.textContent = "GAME PAUSED";
+        dom.overlayTitle.textContent = "전투가 일시정지되었습니다";
+        dom.overlayDesc.textContent = `Wave ${match.waveIndex + 1} · 턴 ${match.turn} · 남은 시간 ${(
+          match.turnRemainingMs / 1000
+        ).toFixed(1)}초 상태로 정지되어 있습니다.`;
+        dom.btnOverlayPrimary.textContent = "▶ 멈춘 시점부터 재개하기 (Enter / P)";
+      } else if (match.phase === "VICTORY") {
+        dom.overlayKicker.textContent = "DUNGEON CLEARED · 성공";
+        dom.overlayTitle.textContent = `승리! 최종 점수 ${match.score}점 달성`;
+        dom.overlayDesc.textContent = `${hero.name} 영웅으로 ${match.turn}턴(${(match.elapsedMs / 1000).toFixed(
+          1
+        )}초) 만에 7타일 던전을 정복했습니다!`;
+        dom.btnOverlayPrimary.textContent = "↻ 새 판 다시 시작하기 (Enter / R)";
+      } else {
+        dom.overlayKicker.textContent = "CHALLENGE FAILED · 실패";
+        dom.overlayTitle.textContent = `패배 — ${match.endReason}`;
+        dom.overlayDesc.textContent = `도달 Wave ${match.waveIndex + 1}/3 · 점수 ${match.score}점 · 다시 시작하면 현재 판 상태가 초기화됩니다.`;
+        dom.btnOverlayPrimary.textContent = "↻ 새 판 다시 시작하기 (Enter / R)";
+      }
+    }
+
+    dom.battleLogText.textContent = match.lastLog;
+    dom.selectedHeroSummary.textContent = `선택됨: ${selectedHero.name} · 현재 위치 ${match.heroTile + 1}번 타일${
+      match.backstabReady ? " (급습 +30% 대기!)" : ""
+    }`;
+
+    const cards = dom.heroRoster.querySelectorAll(".hero-card");
+    cards.forEach((card) => {
+      card.setAttribute("aria-checked", card.dataset.heroId === persisted.selectedHeroId ? "true" : "false");
+    });
+
+    const activeHero = match.phase === "READY" ? selectedHero : hero;
+    const filled = "◆".repeat(match.heroMp);
+    const empty = "◇".repeat(Math.max(0, GAME_CONFIG.maxMp - match.heroMp));
+    dom.mpIndicator.textContent = `마나(MP): ${filled}${empty} (${match.heroMp} / ${GAME_CONFIG.maxMp})`;
+
+    dom.cmdAttackDesc.textContent = `전방 ${activeHero.attackDmg} 피해 (멀면 1칸 돌진 · MP +1)`;
+
+    const skillReady = match.heroMp >= GAME_CONFIG.skillCost;
+    dom.cmdSkill.classList.toggle("skill-ready", skillReady);
+    if (skillReady) {
+      dom.cmdSkillName.textContent = activeHero.skillName;
+      dom.cmdSkillBadge.textContent = "MP 2";
+      dom.cmdSkillDesc.textContent = `원거리 ${activeHero.skillDmg} 피해 + 1칸 넉백(벽 충돌 추가타)`;
+    } else {
+      dom.cmdSkillName.textContent = "마나 충전";
+      dom.cmdSkillBadge.textContent = "MP +2";
+      dom.cmdSkillDesc.textContent = `기력 +2 충전 (2 MP 달성 시 ${activeHero.skillName} 개방)`;
+    }
+
+    dom.cmdGuardDesc.textContent = `피해 -70% · +${activeHero.focusHeal} HP · 근접 피격 시 반격`;
+
+    const ultReady = match.heroMp >= GAME_CONFIG.ultCost;
+    dom.cmdUlt.classList.toggle("ult-ready", ultReady);
+    if (ultReady) {
+      dom.cmdUltName.textContent = activeHero.ultName;
+      dom.cmdUltBadge.textContent = "필살 4MP";
+      dom.cmdUltDesc.textContent = `전 레인 ${activeHero.ultDmg} 관통 폭발 + 2칸 넉백!`;
+    } else {
+      dom.cmdUltName.textContent = "긴급 회피";
+      dom.cmdUltBadge.textContent = "MP +1";
+      dom.cmdUltDesc.textContent = `뒤로 1칸 백스텝 회피 (4 MP 시 ${activeHero.ultName})`;
+    }
+
+    dom.storageStatusBadge.className = "storage-badge";
+    if (storageStatus.code === "recovered") {
+      dom.storageStatusBadge.classList.add("storage-recovered");
+      dom.storageStatusBadge.textContent = "손상 복구됨";
+    } else if (storageStatus.code === "default") {
+      dom.storageStatusBadge.classList.add("storage-default");
+      dom.storageStatusBadge.textContent = "기본값 적용";
+    } else {
+      dom.storageStatusBadge.classList.add("storage-ok");
+      dom.storageStatusBadge.textContent = "저장소 정상";
+    }
+    dom.storageNote.textContent = storageStatus.message;
+
+    dom.statBestScore.textContent = `${persisted.bestScore}점`;
+    dom.statTotalClears.textContent = `${persisted.totalClears}회`;
+    dom.statTotalRuns.textContent = `${persisted.totalRuns}판`;
+    dom.statLastOutcome.textContent = persisted.lastOutcome;
+
+    dom.btnToggleHistory.textContent = dom.historyDrawer.hidden
+      ? `플레이 기록 표 보기 (${persisted.runHistory.length}건)`
+      : `플레이 기록 표 닫기 (${persisted.runHistory.length}건)`;
+
+    renderHistoryTable();
+    renderBattleStage();
   }
 
   /* =========================================================================
-   * 11. 픽셀 배틀 캔버스 드로잉 (760 × 252 논리 좌표계 고정 — 리사이즈 안전 T02-C13)
+   * 12. 7칸 횡스크롤 캔버스 & 타격 VFX 렌더러
    * ========================================================================= */
   function drawHpBar(ctx, x, y, w, h, current, max, fillColor) {
     ctx.fillStyle = "#0f172a";
@@ -1530,197 +2029,331 @@
 
   function renderBattleStage() {
     const ctx = battleCtx;
-    const W = 760;
-    const H = 252;
+    const W = BOARD_GEOM.canvasW;
+    const H = BOARD_GEOM.canvasH;
     const wave = getCurrentWave();
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
-    const intent = getCurrentIntent();
+    const pattern = getCurrentPattern();
     const reduce = persisted.settings.reduceMotion;
 
     ctx.save();
     ctx.clearRect(0, 0, W, H);
 
-    // 화면 흔들림 (움직임 줄이기 OFF & 이벤트 직후에만 짧게 발생)
     if (!reduce && visual.shakeMs > 0) {
-      const dx = Math.sin(visual.shakeMs * 0.45) * visual.shakeAmp;
-      const dy = Math.cos(visual.shakeMs * 0.6) * (visual.shakeAmp * 0.6);
+      const dx = Math.sin(visual.shakeMs * 0.52) * visual.shakeAmp;
+      const dy = Math.cos(visual.shakeMs * 0.68) * (visual.shakeAmp * 0.65);
       ctx.translate(Math.round(dx), Math.round(dy));
     }
 
-    // 배경 하늘 및 픽셀 성벽/기둥
+    // 배경 하늘 및 던전 벽
     ctx.fillStyle = wave.skyTop;
-    ctx.fillRect(0, 0, W, 110);
+    ctx.fillRect(0, 0, W, 118);
     ctx.fillStyle = wave.skyBottom;
-    ctx.fillRect(0, 110, W, 78);
+    ctx.fillRect(0, 118, W, 80);
 
-    // 필살기 발동 순간 섬광
-    if (!reduce && visual.ultFlashMs > 0) {
-      ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+    if (!reduce && visual.screenFlashMs > 0) {
+      ctx.fillStyle = "rgba(250, 204, 21, 0.25)";
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 픽셀 기둥 & 횃불 장식
-    const pillarXs = [64, 286, 466, 688];
-    pillarXs.forEach((px) => {
+    // 좌우 양끝 벽 경계 기둥 (벽 충돌 판정 가시화)
+    [16, W - 36].forEach((wx) => {
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(px - 2, 18, 20, 170);
+      ctx.fillRect(wx - 2, 24, 24, 174);
       ctx.fillStyle = "#475569";
-      ctx.fillRect(px, 20, 16, 168);
+      ctx.fillRect(wx, 26, 20, 170);
       ctx.fillStyle = "#64748b";
-      ctx.fillRect(px + 2, 20, 4, 168);
-
-      // 횃불 불꽃
-      const flicker = !reduce && match.phase === "PLAYING" ? Math.floor(visual.animClockMs / 180) % 2 : 0;
-      ctx.fillStyle = "#78350f";
-      ctx.fillRect(px + 5, 68, 6, 12);
-      ctx.fillStyle = wave.accentTorch;
-      ctx.fillRect(px + 3, 56 - flicker * 2, 10, 12 + flicker * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(px + 6, 60, 4, 5);
+      ctx.fillRect(wx + 3, 26, 5, 170);
     });
 
-    // 타일형 던전 바닥
+    // 배경 기둥 & 횃불
+    [152, 314, 466, 628].forEach((px) => {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(px - 2, 22, 18, 176);
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(px, 24, 14, 174);
+      const flicker = !reduce && match.phase === "PLAYING" ? Math.floor(visual.animClockMs / 170) % 2 : 0;
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(px + 4, 72, 6, 12);
+      ctx.fillStyle = wave.accentTorch;
+      ctx.fillRect(px + 2, 59 - flicker * 2, 10, 13 + flicker * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(px + 5, 63, 4, 5);
+    });
+
+    // 바닥 베이스
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(0, 186, W, 4);
+    ctx.fillRect(0, BOARD_GEOM.floorY - 4, W, 80);
     ctx.fillStyle = wave.floorMain;
-    ctx.fillRect(0, 190, W, 62);
-    for (let tx = 0; tx < W; tx += 38) {
-      ctx.fillStyle = (tx / 38) % 2 === 0 ? wave.floorSub : wave.floorMain;
-      ctx.fillRect(tx, 196, 36, 22);
-      ctx.fillRect(tx + 18, 222, 36, 24);
-    }
+    ctx.fillRect(0, BOARD_GEOM.floorY, W, 76);
 
-    // 상단 중앙 스테이지 배너
-    ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
-    ctx.fillRect(285, 10, 190, 24);
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(285.5, 10.5, 189, 23);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "700 12px Pretendard, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`WAVE ${wave.waveNumber}/3 · ${wave.stageName}`, 380, 26);
+    // 7칸 횡스크롤 타일 렌더링 + 위험 타일 예고(⚠)
+    const pulseOn = !reduce && Math.floor(visual.animClockMs / 240) % 2 === 0;
+    for (let t = 0; t < GAME_CONFIG.tileCount; t += 1) {
+      const tx = BOARD_GEOM.startX + t * (BOARD_GEOM.tileW + BOARD_GEOM.gap);
+      const ty = BOARD_GEOM.floorY + 6;
+      const isDanger = match.dangerTiles.includes(t);
+      const isHeroHere = match.heroTile === t;
+      const isEnemyHere = match.enemyTile === t;
 
-    // 영웅 및 몬스터 도트 스프라이트 위치 계산
-    const idleBob =
-      !reduce && match.phase === "PLAYING" && match.windowFocused
-        ? Math.round(Math.sin(visual.animClockMs / 220) * 2)
-        : 0;
-    const heroLungeOffset = !reduce && visual.heroLungeMs > 0 ? 18 : 0;
-    const enemyLungeOffset = !reduce && visual.enemyLungeMs > 0 ? -18 : 0;
+      ctx.fillStyle = isDanger ? (pulseOn ? "#991b1b" : "#7f1d1d") : t % 2 === 0 ? wave.floorSub : "#1e293b";
+      ctx.fillRect(tx, ty, BOARD_GEOM.tileW, BOARD_GEOM.tileH);
 
-    const heroX = 98 + heroLungeOffset;
-    const heroY = 104 + idleBob;
-    const enemyScale = wave.id === "bossDragon" ? 6 : 5;
-    const enemyX = (wave.id === "bossDragon" ? 566 : 578) + enemyLungeOffset;
-    const enemyY = (wave.id === "bossDragon" ? 90 : 104) - idleBob;
+      ctx.strokeStyle = isDanger
+        ? "#f87171"
+        : isHeroHere
+        ? "#38bdf8"
+        : isEnemyHere
+        ? "#fbbf24"
+        : "#64748b";
+      ctx.lineWidth = isDanger || isHeroHere || isEnemyHere ? 2.5 : 1;
+      ctx.strokeRect(tx + 0.5, ty + 0.5, BOARD_GEOM.tileW - 1, BOARD_GEOM.tileH - 1);
 
-    // 바닥 그림자
-    ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
-    ctx.fillRect(heroX + 8, 182, 64, 8);
-    ctx.fillRect(enemyX + 8, 182, wave.id === "bossDragon" ? 80 : 64, 8);
-
-    // 영웅 도트 스프라이트
-    drawPixelSprite(ctx, hero.id, heroX, heroY, 5, false);
-
-    // 방어 패링 보호막 이펙트
-    if (!reduce && visual.heroGuardMs > 0) {
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(heroX - 6, heroY - 4, 92, 88);
-    }
-
-    // 몬스터 도트 스프라이트 (좌측을 바라보도록 좌우 반전)
-    if (match.enemyHp > 0 || match.phase === "READY") {
-      drawPixelSprite(ctx, wave.id, enemyX, enemyY, enemyScale, true);
-
-      // 적 차징 오라 표시
-      if (intent.type === "charge" || intent.type === "heavy") {
-        ctx.strokeStyle = intent.type === "heavy" ? "#f43f5e" : "#facc15";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(enemyX - 4, enemyY - 4, enemyScale * 16 + 8, enemyScale * 16 + 8);
+      // 위험 타일 경고 빗금 및 라벨
+      if (isDanger) {
+        ctx.fillStyle = "rgba(248, 113, 113, 0.25)";
+        ctx.fillRect(tx + 4, ty + 4, BOARD_GEOM.tileW - 8, 8);
+        ctx.fillStyle = "#fecaca";
+        ctx.font = "800 11px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("⚠ 위험", tx + BOARD_GEOM.tileW / 2, ty + 24);
+      } else {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "700 10.5px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${t + 1}`, tx + BOARD_GEOM.tileW / 2, ty + 23);
       }
     }
 
-    // 좌측 영웅 상태 HUD 박스
+    // 상단 중앙 스테이지 배너
     ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-    ctx.fillRect(22, 14, 218, 56);
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.strokeRect(22.5, 14.5, 217, 55);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 13px Pretendard, sans-serif";
-    ctx.fillText(hero.name, 32, 33);
-
-    ctx.fillStyle = "#fde047";
+    ctx.fillRect(285, 10, 210, 24);
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(285.5, 10.5, 209, 23);
+    ctx.fillStyle = "#f8fafc";
     ctx.font = "700 11.5px Pretendard, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`MP ${match.heroMp}/${GAME_CONFIG.maxMp}`, 230, 33);
+    ctx.textAlign = "center";
+    ctx.fillText(`WAVE ${wave.waveNumber}/3 · ${wave.stageName}`, 390, 26);
 
-    drawHpBar(ctx, 32, 42, 198, 11, match.heroHp, match.heroMaxHp, "#22c55e");
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "700 11px Pretendard, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`HP ${match.heroHp} / ${match.heroMaxHp}`, 34, 65);
-
-    // 우측 몬스터 상태 & 예고(Intent) HUD 박스
-    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-    ctx.fillRect(510, 14, 228, 68);
-    ctx.strokeStyle = intent.type === "heavy" ? "#fb7185" : "#cbd5e1";
-    ctx.strokeRect(510.5, 14.5, 227, 67);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 13px Pretendard, sans-serif";
-    ctx.fillText(wave.name, 520, 32);
-
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "700 11px Pretendard, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`HP ${match.enemyHp}/${match.enemyMaxHp}`, 728, 32);
-
-    drawHpBar(ctx, 520, 39, 208, 10, match.enemyHp, match.enemyMaxHp, "#ef4444");
-
-    // 적 다음 행동 예고 배지
-    const intentText =
-      intent.scaledDmg > 0 ? `${intent.label} (${intent.scaledDmg})` : intent.label;
-    ctx.fillStyle = intent.type === "heavy" ? "#ffe4e6" : "#fef9c3";
-    ctx.fillRect(520, 55, 208, 20);
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "800 11px Pretendard, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(intentText, 525, 69, 198);
-
-    // 파티클 및 데미지 플로팅 텍스트 렌더링
+    // 교차 대시 잔상 렌더링
     if (!reduce) {
+      visual.afterimages.forEach((ai) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.1, (ai.lifeMs / ai.maxLifeMs) * 0.45);
+        drawPixelSprite(ctx, ai.spriteId, ai.x, ai.y, 4.5, ai.facing < 0, false);
+        ctx.restore();
+      });
+    }
+
+    // 영웅·몬스터 위치 계산 (reduceMotion이면 즉시 목표 좌표)
+    const targetHeroX = getTileCenterX(match.heroTile);
+    const targetEnemyX = getTileCenterX(match.enemyTile);
+    if (reduce) {
+      visual.heroVisualX = targetHeroX;
+      visual.enemyVisualX = targetEnemyX;
+    }
+
+    const idleBob =
+      !reduce && match.phase === "PLAYING" && match.windowFocused
+        ? Math.round(Math.sin(visual.animClockMs / 210) * 2)
+        : 0;
+
+    const heroDrawX = Math.round(visual.heroVisualX - 36 + visual.heroLungeOffsetX);
+    const heroDrawY = 122 + idleBob;
+
+    const enemyScale = wave.id === "bossDragon" ? 5 : 4.5;
+    const enemyHalfW = (16 * enemyScale) / 2;
+    const enemyDrawX = Math.round(visual.enemyVisualX - enemyHalfW + visual.enemyLungeOffsetX);
+    const enemyDrawY = (wave.id === "bossDragon" ? 114 : 122) - idleBob;
+
+    // 발밑 그림자
+    ctx.fillStyle = "rgba(15, 23, 42, 0.5)";
+    ctx.fillRect(heroDrawX + 8, BOARD_GEOM.floorY - 6, 56, 7);
+    ctx.fillRect(enemyDrawX + 8, BOARD_GEOM.floorY - 6, wave.id === "bossDragon" ? 64 : 56, 7);
+
+    // 영웅 도트 스프라이트 + 급습/방어 오라
+    if (match.backstabReady) {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(heroDrawX - 3, heroDrawY - 3, 78, 78);
+    }
+    drawPixelSprite(
+      ctx,
+      hero.id,
+      heroDrawX,
+      heroDrawY,
+      4.5,
+      match.heroFacing < 0,
+      !reduce && visual.heroHitFlashMs > 0
+    );
+
+    if (!reduce && visual.heroGuardMs > 0) {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(heroDrawX - 5, heroDrawY - 4, 82, 80);
+    }
+
+    // 적 도트 스프라이트 + 차징/강공격 경고 오라
+    if (match.enemyHp > 0 || match.phase === "READY") {
+      drawPixelSprite(
+        ctx,
+        wave.id,
+        enemyDrawX,
+        enemyDrawY,
+        enemyScale,
+        match.enemyFacing < 0,
+        !reduce && visual.enemyHitFlashMs > 0
+      );
+
+      if (pattern.type === "charge" || pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor) {
+        ctx.strokeStyle = pattern.type === "charge" ? "#facc15" : "#f43f5e";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(enemyDrawX - 4, enemyDrawY - 4, 16 * enemyScale + 8, 16 * enemyScale + 8);
+      }
+      if (match.enemyStunned) {
+        ctx.fillStyle = "#facc15";
+        ctx.font = "800 12px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("★ 기절! ★", visual.enemyVisualX, enemyDrawY - 8);
+      }
+    }
+
+    // 투사체, 검기 호, 충격파, 스파크, 데미지 팝업 렌더링
+    if (!reduce) {
+      visual.projectiles.forEach((pr) => {
+        const t = 1 - pr.lifeMs / pr.maxLifeMs;
+        const cx = pr.fromX + (pr.toX - pr.fromX) * t;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(Math.round(cx - pr.size / 2 - 2), Math.round(pr.y - pr.size / 2 - 2), pr.size + 4, pr.size + 4);
+        ctx.fillStyle = pr.color;
+        ctx.fillRect(Math.round(cx - pr.size / 2), Math.round(pr.y - pr.size / 2), pr.size, pr.size);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(cx - 3), Math.round(pr.y - 3), 6, 6);
+      });
+
+      visual.slashArcs.forEach((sa) => {
+        const prog = 1 - sa.lifeMs / sa.maxLifeMs;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.15, sa.lifeMs / sa.maxLifeMs);
+        ctx.strokeStyle = sa.color;
+        ctx.lineWidth = 6 - prog * 3;
+        ctx.beginPath();
+        if (sa.dir >= 0) {
+          ctx.arc(sa.x, sa.y, sa.radius, -Math.PI * 0.45, Math.PI * 0.45);
+        } else {
+          ctx.arc(sa.x, sa.y, sa.radius, Math.PI * 0.55, Math.PI * 1.45);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      visual.shockwaves.forEach((sw) => {
+        const prog = 1 - sw.lifeMs / sw.maxLifeMs;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.1, sw.lifeMs / sw.maxLifeMs);
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, 12 + prog * sw.maxRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
       visual.particles.forEach((p) => {
         ctx.fillStyle = p.color;
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
       });
 
       visual.floatingTexts.forEach((ft) => {
-        ctx.font = "800 14px Pretendard, sans-serif";
+        ctx.font = ft.big ? "800 16px Pretendard, sans-serif" : "800 13.5px Pretendard, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillStyle = "#0f172a";
-        ctx.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#0f172a";
+        ctx.strokeText(ft.text, Math.round(ft.x), Math.round(ft.y));
         ctx.fillStyle = ft.color;
         ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
       });
     }
 
+    // 좌측 영웅 상태 HUD 카드
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.fillRect(18, 12, 224, 58);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(18.5, 12.5, 223, 57);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 13px Pretendard, sans-serif";
+    ctx.fillText(`${hero.name} (${match.heroTile + 1}칸)`, 28, 31);
+
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 11.5px Pretendard, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`MP ${match.heroMp}/${GAME_CONFIG.maxMp}`, 232, 31);
+
+    drawHpBar(ctx, 28, 39, 204, 11, match.heroHp, match.heroMaxHp, "#22c55e");
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 11px Pretendard, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`HP ${match.heroHp} / ${match.heroMaxHp}`, 30, 63);
+
+    // 우측 몬스터 상태 & 예고(Intent) 카드
+    const scaledDmg = getScaledPatternDmg(pattern);
+    const intentText = scaledDmg > 0 ? `${pattern.label} (${scaledDmg})` : pattern.label;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.fillRect(522, 12, 240, 68);
+    ctx.strokeStyle = pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor ? "#fb7185" : "#cbd5e1";
+    ctx.strokeRect(522.5, 12.5, 239, 67);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 13px Pretendard, sans-serif";
+    ctx.fillText(`${wave.name} (${match.enemyTile + 1}칸)`, 532, 30, 152);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 11px Pretendard, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`HP ${match.enemyHp}/${match.enemyMaxHp}`, 752, 30);
+
+    drawHpBar(ctx, 532, 37, 220, 10, match.enemyHp, match.enemyMaxHp, "#ef4444");
+
+    ctx.fillStyle = pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor ? "#ffe4e6" : "#fef9c3";
+    ctx.fillRect(532, 53, 220, 20);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 11px Pretendard, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(intentText, 537, 67, 210);
+
     ctx.restore();
   }
 
   /* =========================================================================
-   * 12. 메인 게임 루프 (단일 rAF · dt 상한 클램프 · 포커스/일시정지 시간 정합성)
+   * 13. 메인 게임 루프 (단일 rAF · dt 상한 클램프 · 포커스/일시정지 정합성)
    * ========================================================================= */
   let lastFrameTimestamp = performance.now();
+
+  function decayVisualList(list, dt, onUpdate) {
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const item = list[i];
+      item.lifeMs -= dt;
+      if (item.lifeMs <= 0) {
+        list.splice(i, 1);
+      } else if (onUpdate) {
+        onUpdate(item);
+      }
+    }
+  }
 
   function tick(now) {
     const rawDt = now - lastFrameTimestamp;
     lastFrameTimestamp = now;
-    // 비정상 프레임 지연 클램프 (포커스 복귀 직후 즉사 원천 차단 T02-C14)
     const dt = Math.max(0, Math.min(rawDt, 100));
 
     if (match.phase === "PLAYING" && match.windowFocused) {
@@ -1736,32 +2369,34 @@
 
     if (!persisted.settings.reduceMotion) {
       visual.animClockMs = (visual.animClockMs + dt) % 600000;
-      visual.heroLungeMs = Math.max(0, visual.heroLungeMs - dt);
-      visual.enemyLungeMs = Math.max(0, visual.enemyLungeMs - dt);
+
+      // 부드러운 타일 간 스프라이트 이동 보간 (연속 입력 시에도 논리 상태는 즉시 반영됨)
+      const lerpAlpha = Math.min(1, dt * 0.022);
+      visual.heroVisualX += (getTileCenterX(match.heroTile) - visual.heroVisualX) * lerpAlpha;
+      visual.enemyVisualX += (getTileCenterX(match.enemyTile) - visual.enemyVisualX) * lerpAlpha;
+      visual.heroLungeOffsetX *= Math.max(0, 1 - dt * 0.016);
+      visual.enemyLungeOffsetX *= Math.max(0, 1 - dt * 0.016);
+
+      visual.heroHitFlashMs = Math.max(0, visual.heroHitFlashMs - dt);
+      visual.enemyHitFlashMs = Math.max(0, visual.enemyHitFlashMs - dt);
       visual.heroGuardMs = Math.max(0, visual.heroGuardMs - dt);
-      visual.ultFlashMs = Math.max(0, visual.ultFlashMs - dt);
+      visual.screenFlashMs = Math.max(0, visual.screenFlashMs - dt);
       visual.shakeMs = Math.max(0, visual.shakeMs - dt);
 
-      for (let i = visual.particles.length - 1; i >= 0; i -= 1) {
-        const p = visual.particles[i];
-        p.lifeMs -= dt;
-        if (p.lifeMs <= 0) {
-          visual.particles.splice(i, 1);
-        } else {
-          p.x += (p.vx * dt) / 1000;
-          p.y += (p.vy * dt) / 1000;
-        }
-      }
+      decayVisualList(visual.slashArcs, dt);
+      decayVisualList(visual.projectiles, dt);
+      decayVisualList(visual.afterimages, dt);
+      decayVisualList(visual.shockwaves, dt);
 
-      for (let i = visual.floatingTexts.length - 1; i >= 0; i -= 1) {
-        const ft = visual.floatingTexts[i];
-        ft.lifeMs -= dt;
-        if (ft.lifeMs <= 0) {
-          visual.floatingTexts.splice(i, 1);
-        } else {
-          ft.y -= (24 * dt) / 1000;
-        }
-      }
+      decayVisualList(visual.particles, dt, (p) => {
+        p.x += (p.vx * dt) / 1000;
+        p.y += (p.vy * dt) / 1000;
+        p.vy += (240 * dt) / 1000;
+      });
+
+      decayVisualList(visual.floatingTexts, dt, (ft) => {
+        ft.y -= (28 * dt) / 1000;
+      });
     }
 
     renderBattleStage();
@@ -1769,7 +2404,7 @@
   }
 
   /* =========================================================================
-   * 13. 이벤트 리스너 단일 등록 (중복 바인딩 방지 T02-C06, C12, C13, C14)
+   * 14. 이벤트 리스너 단일 등록 (repeat 차단 · 키보드/마우스 1:1 반응)
    * ========================================================================= */
   function bindEventsOnce() {
     dom.btnOverlayPrimary.addEventListener("click", () => {
@@ -1780,14 +2415,17 @@
       }
     });
 
+    dom.cmdLeft.addEventListener("click", () => executePlayerAction("moveLeft"));
+    dom.cmdRight.addEventListener("click", () => executePlayerAction("moveRight"));
     dom.cmdAttack.addEventListener("click", () => executePlayerAction("attack"));
+    dom.cmdSkill.addEventListener("click", () => executePlayerAction("skill"));
     dom.cmdGuard.addEventListener("click", () => executePlayerAction("guard"));
-    dom.cmdSpecial.addEventListener("click", () => executePlayerAction("special"));
+    dom.cmdUlt.addEventListener("click", () => executePlayerAction("ultimate"));
 
     dom.btnPause.addEventListener("click", togglePause);
     dom.btnMute.addEventListener("click", toggleMute);
     dom.btnMotion.addEventListener("click", toggleReduceMotion);
-    dom.btnRestartTop.addEventListener("click", resetToReadyOrRestart);
+    dom.btnRestartTop.addEventListener("click", startNewGame);
 
     dom.btnToggleHistory.addEventListener("click", () => {
       const willOpen = dom.historyDrawer.hidden;
@@ -1804,7 +2442,6 @@
 
     dom.btnResetStorage.addEventListener("click", resetPersistedStorage);
 
-    // 키보드 조작 (repeat 이벤트 무시로 1입력 = 1동작 엄격 보장)
     window.addEventListener("keydown", (e) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) {
         return;
@@ -1813,28 +2450,44 @@
       const key = e.key;
       const lower = key.toLowerCase();
 
-      if (key === "1" || lower === "q") {
+      if (key === "ArrowLeft" || lower === "a") {
+        e.preventDefault();
+        executePlayerAction("moveLeft");
+      } else if (key === "ArrowRight" || lower === "d") {
+        e.preventDefault();
+        executePlayerAction("moveRight");
+      } else if (lower === "z" || key === "1") {
         e.preventDefault();
         executePlayerAction("attack");
-      } else if (key === "2" || lower === "w") {
+      } else if (lower === "x" || key === "2") {
+        e.preventDefault();
+        executePlayerAction("skill");
+      } else if (lower === "c" || key === "3") {
         e.preventDefault();
         executePlayerAction("guard");
-      } else if (key === "3" || lower === "e") {
+      } else if (lower === "v" || key === "4") {
         e.preventDefault();
-        executePlayerAction("special");
+        executePlayerAction("ultimate");
+      } else if (key === " ") {
+        const activeTag = document.activeElement ? document.activeElement.tagName : "";
+        if (activeTag === "BUTTON" || activeTag === "A") {
+          return;
+        }
+        e.preventDefault();
+        executePlayerAction("attack");
       } else if (lower === "p") {
         e.preventDefault();
         togglePause();
       } else if (lower === "r") {
         e.preventDefault();
-        resetToReadyOrRestart();
+        startNewGame();
       } else if (lower === "m") {
         e.preventDefault();
         toggleMute();
       } else if (key === "Enter") {
         const activeTag = document.activeElement ? document.activeElement.tagName : "";
         if (activeTag === "BUTTON" || activeTag === "A") {
-          return; // 포커스된 버튼의 기본 클릭 동작 존중
+          return;
         }
         if (match.phase === "READY" || match.phase === "VICTORY" || match.phase === "DEFEAT") {
           e.preventDefault();
@@ -1846,12 +2499,10 @@
       }
     });
 
-    // 창 크기 변경 시 상태·조작 유지 및 즉시 재렌더링 (T02-C13)
     window.addEventListener("resize", () => {
       renderBattleStage();
     });
 
-    // 포커스 이탈 및 복귀 처리 (타이머 보호 및 기준 시각 재동기화 T02-C14)
     window.addEventListener("blur", () => {
       match.windowFocused = false;
       syncAllUI();
@@ -1875,7 +2526,7 @@
   }
 
   /* =========================================================================
-   * 14. 초기화 실행
+   * 15. 초기화 실행
    * ========================================================================= */
   function init() {
     buildHeroRosterCards();

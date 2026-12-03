@@ -44,7 +44,7 @@ body {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: 13.5px;
-  line-height: 1.45;
+  line-height: 1.42;
   word-break: keep-all;
   overflow-wrap: break-word;
   background-color: var(--bg-canvas);
@@ -98,10 +98,10 @@ canvas {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 10px 18px 16px;
+  padding: 8px 18px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .pixel-surface {
@@ -115,14 +115,14 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 9px 14px;
+  gap: 12px;
+  padding: 8px 14px;
 }
 
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   min-width: 0;
 }
 
@@ -142,7 +142,7 @@ canvas {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 2px;
+  margin-bottom: 1px;
   flex-wrap: wrap;
 }
 
@@ -168,15 +168,15 @@ canvas {
 
 .top-header h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.2;
   color: var(--ink-primary);
 }
 
 .subtitle {
-  margin: 2px 0 0;
-  font-size: 12.5px;
+  margin: 1px 0 0;
+  font-size: 12px;
   color: var(--ink-secondary);
 }
 
@@ -194,7 +194,7 @@ canvas {
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
-  padding: 6px 10px;
+  padding: 6px 9px;
   background: var(--bg-subtle);
   color: var(--ink-primary);
   border: 1.5px solid var(--border-pixel);
@@ -230,26 +230,26 @@ canvas {
 /* 메인 2열 레이아웃 */
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.86fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1.94fr) minmax(312px, 1fr);
   gap: 12px;
   align-items: stretch;
 }
 
 .arena-panel {
-  padding: 10px 12px 12px;
+  padding: 9px 12px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
-/* 상단 전투 상태 바 (HUD) */
+/* HUD 스트립 */
 .hud-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   flex-wrap: wrap;
@@ -326,7 +326,7 @@ canvas {
 }
 
 .timer-track {
-  width: 78px;
+  width: 72px;
   height: 10px;
   background: #e2e8f0;
   border: 1px solid var(--border-pixel);
@@ -344,30 +344,30 @@ canvas {
   background: #dc2626;
 }
 
-/* 픽셀 스테이지 캔버스 및 오버레이 */
+/* 횡스크롤 스테이지 캔버스 및 오버레이 */
 .stage-wrapper {
   position: relative;
   width: 100%;
   border: 2px solid var(--border-pixel);
-  background: #1e293b;
+  background: #0f172a;
   overflow: hidden;
 }
 
 #battle-canvas {
   width: 100%;
   height: auto;
-  max-height: 244px;
-  aspect-ratio: 760 / 252;
+  max-height: 262px;
+  aspect-ratio: 780 / 274;
 }
 
 .stage-overlay {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 12px 12px 14px;
-  background: rgba(15, 23, 42, 0.24);
+  padding: 10px;
+  background: rgba(15, 23, 42, 0.34);
 }
 
 .stage-overlay[hidden] {
@@ -375,8 +375,8 @@ canvas {
 }
 
 .overlay-card {
-  width: min(336px, 90%);
-  padding: 10px 14px;
+  width: min(296px, 86%);
+  padding: 10px 13px;
   background: rgba(255, 255, 255, 0.97);
   border: 2px solid var(--border-pixel);
   box-shadow: 4px 4px 0 var(--border-pixel);
@@ -399,7 +399,7 @@ canvas {
 }
 
 .overlay-desc {
-  margin: 0 0 8px;
+  margin: 0 0 9px;
   font-size: 12px;
   color: var(--ink-secondary);
   line-height: 1.4;
@@ -415,9 +415,9 @@ canvas {
   appearance: none;
   cursor: pointer;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
-  padding: 8px 18px;
+  padding: 8px 16px;
   background: var(--accent-yellow);
   color: var(--ink-primary);
   border: 2px solid var(--border-pixel);
@@ -442,7 +442,7 @@ canvas {
   padding: 5px 10px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
-  min-height: 32px;
+  min-height: 30px;
 }
 
 .log-tag {
@@ -482,13 +482,13 @@ canvas {
 
 .sub-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   color: var(--ink-primary);
 }
 
 .sub-hint {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--ink-secondary);
 }
@@ -504,7 +504,7 @@ canvas {
 .hero-roster {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
 }
 
 .hero-card {
@@ -512,13 +512,13 @@ canvas {
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  padding: 6px 8px;
+  padding: 5px 7px;
   background: var(--bg-subtle);
   color: var(--ink-primary);
   border: 1.5px solid var(--border-hairline);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   transition: background-color 0.12s ease, border-color 0.12s ease;
   min-width: 0;
 }
@@ -535,8 +535,8 @@ canvas {
 }
 
 .hero-portrait {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border: 1px solid var(--border-pixel);
   background: #ffffff;
@@ -549,14 +549,8 @@ canvas {
   gap: 1px;
 }
 
-.hero-name-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .hero-name {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink-primary);
   white-space: nowrap;
@@ -565,24 +559,81 @@ canvas {
 }
 
 .hero-role {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--ink-brand-dark);
 }
 
 .hero-trait {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ink-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* 전술 조작 3버튼 */
-.command-grid {
+/* 횡스크롤 이동 + 4대 전투 조작 덱 */
+.control-deck {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: 186px minmax(0, 1fr);
+  gap: 7px;
+  align-items: stretch;
+}
+
+.move-pad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.move-btn {
+  appearance: none;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 6px 6px;
+  background: var(--bg-tint);
+  color: var(--ink-primary);
+  border: 2px solid var(--border-pixel);
+  box-shadow: var(--shadow-btn);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  transition: transform 0.06s ease, background-color 0.12s ease;
+}
+
+.move-btn:hover {
+  background: #dbeafe;
+}
+
+.move-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+.move-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.move-text strong {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.move-text small {
+  font-size: 10px;
+  color: var(--ink-secondary);
+}
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .cmd-btn {
@@ -590,14 +641,14 @@ canvas {
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  padding: 8px 10px;
+  padding: 6px 7px;
   background: #ffffff;
   color: var(--ink-primary);
   border: 2px solid var(--border-pixel);
   box-shadow: var(--shadow-btn);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   transition: transform 0.06s ease, background-color 0.12s ease;
   min-width: 0;
 }
@@ -611,6 +662,11 @@ canvas {
   box-shadow: none;
 }
 
+.cmd-btn.skill-ready {
+  border-color: var(--ink-brand);
+  background: #f0f9ff;
+}
+
 .cmd-btn.ult-ready {
   background: var(--accent-yellow);
 }
@@ -622,17 +678,17 @@ canvas {
 .cmd-top {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
 }
 
 .key-cap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  font-size: 11.5px;
+  width: 19px;
+  height: 19px;
+  font-size: 11px;
   font-weight: 800;
   background: var(--ink-primary);
   color: #ffffff;
@@ -640,19 +696,24 @@ canvas {
 }
 
 .cmd-name {
-  font-size: 13.5px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cmd-badge {
   margin-left: auto;
-  padding: 1px 6px;
-  font-size: 11px;
-  font-weight: 700;
+  padding: 1px 4px;
+  font-size: 9.5px;
+  font-weight: 800;
   background: var(--bg-tint);
   color: var(--ink-brand-dark);
   border: 1px solid #93c5fd;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cmd-btn.ult-ready .cmd-badge {
@@ -662,9 +723,9 @@ canvas {
 }
 
 .cmd-desc {
-  font-size: 11.5px;
+  font-size: 10.8px;
   color: var(--ink-secondary);
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .cmd-btn.ult-ready .cmd-desc {
@@ -676,15 +737,15 @@ canvas {
 .side-column {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   min-width: 0;
 }
 
 .info-card {
-  padding: 12px 14px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .info-card:last-child {
@@ -701,7 +762,7 @@ canvas {
 
 .card-heading {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--ink-primary);
   display: flex;
@@ -720,11 +781,11 @@ canvas {
 
 .rule-list {
   margin: 0;
-  padding-left: 17px;
+  padding-left: 16px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  font-size: 12.5px;
+  gap: 6px;
+  font-size: 12px;
   color: var(--ink-secondary);
 }
 
@@ -742,7 +803,7 @@ canvas {
 .tactic-chip {
   display: inline-block;
   padding: 2px 6px;
-  font-size: 11px;
+  font-size: 10.8px;
   font-weight: 700;
   background: var(--bg-tint);
   color: var(--ink-brand-dark);
@@ -750,14 +811,14 @@ canvas {
 }
 
 .controls-summary {
-  padding: 8px 10px;
+  padding: 7px 9px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
 }
 
 .mini-heading {
-  margin: 0 0 5px;
-  font-size: 12px;
+  margin: 0 0 4px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--ink-primary);
 }
@@ -765,17 +826,17 @@ canvas {
 .key-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
+  gap: 3px;
+  font-size: 11.5px;
   color: var(--ink-secondary);
 }
 
 kbd {
   display: inline-block;
-  padding: 0 5px;
+  padding: 0 4px;
   margin-right: 2px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   background: #ffffff;
   color: var(--ink-primary);
@@ -808,25 +869,25 @@ kbd {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
 }
 
 .stat-box {
-  padding: 8px 10px;
+  padding: 7px 9px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .stat-label {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--ink-secondary);
 }
 
 .stat-value {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
@@ -836,12 +897,12 @@ kbd {
   margin: 0;
   font-size: 11.5px;
   color: var(--ink-secondary);
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .record-actions {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
@@ -850,9 +911,9 @@ kbd {
   appearance: none;
   cursor: pointer;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.8px;
   font-weight: 700;
-  padding: 7px 10px;
+  padding: 7px 9px;
   border: 1.5px solid var(--border-pixel);
   background: #ffffff;
   color: var(--ink-primary);
@@ -948,13 +1009,20 @@ body.reduce-motion *::after {
   }
 }
 
-/* 중·소형 화면 반응형 */
 @media (max-width: 1120px) {
   .workspace-grid {
     grid-template-columns: 1fr;
   }
 
   .hero-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .control-deck {
+    grid-template-columns: 1fr;
+  }
+
+  .action-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -968,9 +1036,5 @@ body.reduce-motion *::after {
   .utility-controls {
     width: 100%;
     justify-content: flex-start;
-  }
-
-  .command-grid {
-    grid-template-columns: 1fr;
   }
 }
