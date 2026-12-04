@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>픽셀 크로니클: 횡스크롤 턴제 아레나</title>
-  <meta name="description" content="7칸 횡스크롤 타일 위에서 좌우 이동·교차 대시·공격·스킬·필살기로 위험 타일을 회피하며 3웨이브 보스를 격파하는 1인 도트 턴제 게임" />
+  <title>픽셀 크로니클: 5×12 2D 턴제 아레나</title>
+  <meta name="description" content="5행 12열 2차원 전술 타일 위에서 상하좌우 이동·교차 대시·유물 강화·적 충돌 넉백으로 5스테이지 보스를 격파하는 1인 도트 턴제 로그라이트 게임" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230f172a'/%3E%3Crect x='1' y='1' width='14' height='14' fill='%231d4ed8'/%3E%3Crect x='4' y='3' width='8' height='2' fill='%23facc15'/%3E%3Crect x='3' y='5' width='10' height='6' fill='%23ffffff'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%230f172a'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%230f172a'/%3E%3Crect x='5' y='11' width='6' height='2' fill='%23facc15'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
@@ -20,11 +20,11 @@
         <canvas id="header-mascot" class="header-mascot" width="44" height="44" aria-hidden="true"></canvas>
         <div class="title-block">
           <div class="badge-row">
-            <span class="studio-badge">SIDE-SCROLLING TURN RPG</span>
+            <span class="studio-badge">5×12 TACTICAL ROGUELITE</span>
             <span class="version-chip" id="difficulty-chip">적 공격 배율 1.35x</span>
           </div>
-          <h1>픽셀 크로니클: 횡스크롤 턴제 아레나</h1>
-          <p class="subtitle">7칸 횡스크롤 타일에서 좌우 이동·교차 대시로 적 위험 구역을 피하고 검기·스킬·필살기로 격파하는 1인 도트 턴제 게임</p>
+          <h1>픽셀 크로니클: 5×12 2D 턴제 아레나</h1>
+          <p class="subtitle">5행 12열 전술 보드에서 상하좌우 이동·교차 대시·유물 강화·적 충돌 넉백으로 5스테이지를 정복하는 1인 도트 RPG</p>
         </div>
       </div>
 
@@ -36,17 +36,19 @@
       </div>
     </header>
 
-    <!-- 메인 2열 영역: 좌측 횡스크롤 전투·조작 영역 / 우측 규칙·조작·보존 전적 -->
+    <!-- 메인 2열 영역: 좌측 5×12 전투·조작 영역 / 우측 규칙·조작·보존 전적·업적 -->
     <main id="arena-main" class="workspace-grid">
       <section class="arena-panel pixel-surface" aria-labelledby="arena-heading">
         <!-- 상단 실시간 상태 HUD -->
         <div class="hud-strip">
           <div class="hud-left">
-            <h2 id="arena-heading" class="sr-only">횡스크롤 전투 스테이지 및 핵심 조작</h2>
+            <h2 id="arena-heading" class="sr-only">5×12 2D 전투 스테이지 및 핵심 조작</h2>
             <span id="state-badge" class="state-badge state-ready" role="status" aria-live="polite">대기 · 영웅 선택</span>
-            <span class="hud-stat">웨이브 <strong id="hud-wave">1 / 3</strong></span>
+            <span class="hud-stat">스테이지 <strong id="hud-wave">1 / 5</strong></span>
+            <span class="hud-stat">남은 적 <strong id="hud-enemies">2</strong></span>
+            <span class="hud-stat">유물 <strong id="hud-relics">0개</strong></span>
             <span class="hud-stat">턴 <strong id="hud-turn">0</strong></span>
-            <span class="hud-stat">행동 반영 <strong id="hud-actions">0</strong>회</span>
+            <span class="hud-stat">행동 <strong id="hud-actions">0</strong>회</span>
             <span class="hud-stat">점수 <strong id="hud-score">0</strong></span>
           </div>
           <div class="hud-right">
@@ -60,17 +62,23 @@
           </div>
         </div>
 
-        <!-- 7칸 횡스크롤 도트 배틀 스테이지 -->
+        <!-- 5×12 2D 도트 배틀 스테이지 -->
         <div class="stage-wrapper" id="stage-wrapper">
-          <canvas id="battle-canvas" width="780" height="274" aria-label="7칸 횡스크롤 픽셀 전투 화면"></canvas>
+          <canvas id="battle-canvas" width="780" height="300" aria-label="5행 12열 2D 픽셀 전술 전투 화면"></canvas>
 
-          <!-- 대기 / 일시정지 / 성공 / 실패 상태 오버레이 -->
+          <!-- 대기 / 일시정지 / 유물 3택 1 보상 / 성공 / 실패 오버레이 -->
           <div id="stage-overlay" class="stage-overlay" role="region" aria-live="polite">
-            <div class="overlay-card">
-              <p id="overlay-kicker" class="overlay-kicker">SOLO SIDE-SCROLLING TURN ARENA</p>
+            <div class="overlay-card" id="overlay-card">
+              <p id="overlay-kicker" class="overlay-kicker">5×12 SOLO ROGUELITE ARENA</p>
               <h3 id="overlay-title" class="overlay-title">출전할 도트 영웅을 선택하세요</h3>
-              <p id="overlay-desc" class="overlay-desc">←·→로 위험 타일을 회피하고 Z(공격)·X(스킬)·C(방어)·V(필살기)로 3웨이브 보스를 물리치세요.</p>
-              <div class="overlay-actions">
+              <p id="overlay-desc" class="overlay-desc">↑↓←→로 위험 타일을 피하고 Z(공격)·X(넉백 스킬)·C(방어)·V(필살기)로 5스테이지를 돌파하세요.</p>
+
+              <!-- 스테이지 클리어 유물 3택 1 선택 영역 -->
+              <div id="relic-choices" class="relic-choices" hidden role="group" aria-label="유물 강화 3택 1 선택">
+                <!-- JS 렌더링 -->
+              </div>
+
+              <div class="overlay-actions" id="overlay-actions">
                 <button type="button" id="btn-overlay-primary" class="cta-primary">
                   ▶ 선택한 영웅으로 전투 시작 (Enter)
                 </button>
@@ -82,43 +90,43 @@
         <!-- 실시간 전투 피드백 바 -->
         <div class="battle-log-bar" role="status" aria-live="polite">
           <span class="log-tag">전투 기록</span>
-          <p id="battle-log-text" class="log-message">영웅을 고르고 [전투 시작]을 누르거나 ←·→ / Z·X·C·V 키로 즉시 출격하세요.</p>
+          <p id="battle-log-text" class="log-message">영웅을 고르고 [전투 시작]을 누르거나 ↑↓←→ / Z·X·C·V 키로 즉시 출격하세요.</p>
         </div>
 
         <!-- 대표 도트 영웅 4종 선택 로스터 -->
         <div class="roster-section">
           <div class="sub-header">
             <h3 class="sub-title">대표 도트 영웅 선택 <span class="sub-hint">(동물 2종 · 판타지 2종)</span></h3>
-            <span id="selected-hero-summary" class="hero-summary-tag">선택됨: 조개기사 수달 · 위치 2칸</span>
+            <span id="selected-hero-summary" class="hero-summary-tag">선택됨: 조개기사 수달 · (3행 2열)</span>
           </div>
           <div id="hero-roster" class="hero-roster" role="radiogroup" aria-label="출전 도트 영웅 선택">
             <!-- JS 렌더링 -->
           </div>
         </div>
 
-        <!-- 횡스크롤 이동 + 공격·스킬·방어·필살기 조작 덱 -->
+        <!-- 4방향 이동 십자 패드 + 4대 전투 액션 덱 -->
         <div class="command-section">
           <div class="sub-header">
-            <h3 class="sub-title">핵심 턴제 조작 <span class="sub-hint">(←/→ 이동·교차대시 · Z/X/C/V 또는 1/2/3/4 · 마우스 클릭)</span></h3>
+            <h3 class="sub-title">핵심 2D 전술 조작 <span class="sub-hint">(↑↓←→ / WASD 이동 · Z/X/C/V 전투 · 클릭 가능)</span></h3>
             <span id="mp-indicator" class="mp-indicator">마나(MP): ◆◆◇◇ (2 / 4)</span>
           </div>
 
           <div class="control-deck">
-            <!-- 좌우 이동 패드 -->
-            <div class="move-pad" role="group" aria-label="좌우 타일 이동">
-              <button type="button" id="cmd-left" class="move-btn" data-action="moveLeft">
-                <span class="key-cap">←</span>
-                <span class="move-text">
-                  <strong>좌측 이동</strong>
-                  <small>회피·뒤로 (A)</small>
-                </span>
+            <!-- 4방향 십자 패드 -->
+            <div class="dpad-grid" role="group" aria-label="상하좌우 2D 타일 이동">
+              <span class="dpad-spacer" aria-hidden="true"></span>
+              <button type="button" id="cmd-up" class="move-btn" data-action="moveUp" aria-label="위로 이동 (W 또는 위 화살표)">
+                <strong>↑</strong><small>W</small>
               </button>
-              <button type="button" id="cmd-right" class="move-btn" data-action="moveRight">
-                <span class="key-cap">→</span>
-                <span class="move-text">
-                  <strong>우측 이동</strong>
-                  <small>전진·교차 (D)</small>
-                </span>
+              <span class="dpad-spacer" aria-hidden="true"></span>
+              <button type="button" id="cmd-left" class="move-btn" data-action="moveLeft" aria-label="왼쪽 이동 (A 또는 왼쪽 화살표)">
+                <strong>←</strong><small>A</small>
+              </button>
+              <button type="button" id="cmd-down" class="move-btn" data-action="moveDown" aria-label="아래로 이동 (S 또는 아래 화살표)">
+                <strong>↓</strong><small>S</small>
+              </button>
+              <button type="button" id="cmd-right" class="move-btn" data-action="moveRight" aria-label="오른쪽 이동 (D 또는 오른쪽 화살표)">
+                <strong>→</strong><small>D</small>
               </button>
             </div>
 
@@ -130,7 +138,7 @@
                   <strong class="cmd-name">검기 공격</strong>
                   <span class="cmd-badge">MP +1</span>
                 </span>
-                <span id="cmd-attack-desc" class="cmd-desc">전방 타격 · 멀면 1칸 돌진 베기</span>
+                <span id="cmd-attack-desc" class="cmd-desc">가까운 적 타격 · 멀면 1칸 돌진 베기</span>
               </button>
 
               <button type="button" id="cmd-skill" class="cmd-btn" data-action="skill">
@@ -139,7 +147,7 @@
                   <strong id="cmd-skill-name" class="cmd-name">전술 스킬</strong>
                   <span id="cmd-skill-badge" class="cmd-badge">MP 2</span>
                 </span>
-                <span id="cmd-skill-desc" class="cmd-desc">원거리 관통 + 넉백 (부족 시 충전)</span>
+                <span id="cmd-skill-desc" class="cmd-desc">원거리 관통 + 넉백 (충돌 추가타)</span>
               </button>
 
               <button type="button" id="cmd-guard" class="cmd-btn" data-action="guard">
@@ -148,50 +156,50 @@
                   <strong class="cmd-name">방어·집중</strong>
                   <span class="cmd-badge">MP +2</span>
                 </span>
-                <span id="cmd-guard-desc" class="cmd-desc">피해 70%↓ · 체력 회복 · 근접 반격</span>
+                <span id="cmd-guard-desc" class="cmd-desc">피해 70%↓ · 체력 회복 · 인접 반격</span>
               </button>
 
               <button type="button" id="cmd-ult" class="cmd-btn" data-action="ultimate">
                 <span class="cmd-top">
                   <span class="key-cap">V</span>
                   <strong id="cmd-ult-name" class="cmd-name">긴급 회피</strong>
-                  <span id="cmd-ult-badge" class="cmd-badge">MP 4 필요</span>
+                  <span id="cmd-ult-badge" class="cmd-badge">MP +1</span>
                 </span>
-                <span id="cmd-ult-desc" class="cmd-desc">4 MP 완충 시 전 화면 고유 필살기</span>
+                <span id="cmd-ult-desc" class="cmd-desc">4 MP 완충 시 맵 전체 광역 필살기</span>
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 우측 사이드바: 게임 규칙·조작법·보존 전적·저장소 복구 상태 -->
+      <!-- 우측 사이드바: 2D 규칙·조작법·보존 전적·업적·저장소 상태 -->
       <aside class="side-column" aria-label="게임 규칙 및 저장 기록">
         <section class="info-card pixel-surface" aria-labelledby="rules-heading">
-          <h2 id="rules-heading" class="card-heading">횡스크롤 턴제 규칙 및 조작</h2>
+          <h2 id="rules-heading" class="card-heading">5×12 2D 전술 규칙 및 조작</h2>
           <ul class="rule-list">
-            <li><strong>성공(승리) 조건</strong>: 7칸 타일 위에서 체력을 유지하며 <strong>Wave 1(숲 고블린) → Wave 2(해골 창병) → Wave 3(심연의 암흑룡)</strong>을 모두 쓰러뜨리면 승리합니다.</li>
-            <li><strong>실패(패배) 조건</strong>: 전투 중 <strong>영웅 체력(HP)이 0</strong>이 되면 패배합니다. (턴 제한 <strong>12초</strong> 초과 시 적 기습 피해 발생)</li>
-            <li><strong>횡스크롤 핵심 전술</strong>:
+            <li><strong>성공(승리) 조건</strong>: <strong>5스테이지</strong>(숲→회랑→용암 골렘→암흑 마법사→2페이즈 심연의 암흑룡)를 유물 강화와 함께 돌파하면 승리합니다.</li>
+            <li><strong>실패(패배) 조건</strong>: <strong>영웅 HP가 0</strong>이 되면 패배합니다. (턴 제한 <strong>12초</strong> 초과 시 적 기습 피해)</li>
+            <li><strong>2D 공간·지형·충돌 전술</strong>:
               <span class="tactic-chips">
-                <span class="tactic-chip">빨간 경고 타일 → ←/→ 회피</span>
-                <span class="tactic-chip">적 인접 방향 이동 → 뒤로 교차 대시</span>
-                <span class="tactic-chip">등 뒤 급습 +30% · 벽 충돌 추가 피해</span>
+                <span class="tactic-chip">🔺 가시(+15) · 💚 샘(+6HP) · ⚡ 증폭(+25%)</span>
+                <span class="tactic-chip">적 뒤 교차 대시 → 급습 +30%</span>
+                <span class="tactic-chip">벽(+12)·적끼리(+14) 충돌 기절</span>
               </span>
             </li>
           </ul>
           <div class="controls-summary" aria-label="키보드 및 마우스 조작 요약">
-            <h3 class="mini-heading">조작 키 요약 (1입력 = 1턴 즉시 반영)</h3>
+            <h3 class="mini-heading">조작 키 (1입력 = 1턴 즉시 반영)</h3>
             <div class="key-row">
-              <span><kbd>←</kbd><kbd>→</kbd> (<kbd>A</kbd><kbd>D</kbd>) 타일 좌우 이동 · 적 뒤 교차 대시</span>
+              <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> (<kbd>WASD</kbd>) 4방향 이동 · 교차 대시</span>
               <span><kbd>Z</kbd>(<kbd>1</kbd>) 공격 · <kbd>X</kbd>(<kbd>2</kbd>) 스킬 · <kbd>C</kbd>(<kbd>3</kbd>) 방어 · <kbd>V</kbd>(<kbd>4</kbd>) 필살기</span>
-              <span><kbd>Enter</kbd> 시작/재시작 · <kbd>P</kbd> 일시정지 · <kbd>R</kbd> 초기화 · <kbd>M</kbd> 음소거</span>
+              <span>유물 보상 시 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 선택 · <kbd>P</kbd> 일시정지 · <kbd>R</kbd> 초기화</span>
             </div>
           </div>
         </section>
 
         <section class="info-card pixel-surface" aria-labelledby="records-heading">
           <div class="card-heading-row">
-            <h2 id="records-heading" class="card-heading">보존 전적 및 데이터 상태</h2>
+            <h2 id="records-heading" class="card-heading">보존 전적 · 업적 · 데이터 상태</h2>
             <span id="storage-status-badge" class="storage-badge storage-ok" role="status" aria-live="polite">저장소 정상</span>
           </div>
 
@@ -214,8 +222,12 @@
             </div>
           </div>
 
+          <div class="achievement-strip" id="achievement-strip" aria-label="전술 업적 달성 현황">
+            <!-- JS 렌더링 -->
+          </div>
+
           <p id="storage-note" class="storage-note">
-            최고 점수·누적 전적·환경 설정은 재접속 후에도 유지되며, 현재 판 상태는 새 판마다 초기화됩니다.
+            최고 점수·영웅 정복·업적·설정은 재접속 후에도 유지되며, 현재 판 상태는 매 판 초기화됩니다.
           </p>
 
           <div class="record-actions">
@@ -235,7 +247,7 @@
       <div class="drawer-header">
         <div>
           <h2 id="history-heading" class="card-heading">최근 플레이 기록 로그 (최대 25판 보존)</h2>
-          <p class="drawer-sub">난이도 배율·점수·플레이 시간·도달 웨이브·종료 상세 원인이 자동 기록됩니다.</p>
+          <p class="drawer-sub">난이도 배율·점수·플레이 시간·도달 스테이지·종료 상세 원인이 자동 기록됩니다.</p>
         </div>
         <button type="button" id="btn-close-history" class="secondary-btn">기록 닫기</button>
       </div>
@@ -249,7 +261,7 @@
               <th scope="col">결과</th>
               <th scope="col">점수</th>
               <th scope="col">플레이 시간</th>
-              <th scope="col">웨이브 / 턴</th>
+              <th scope="col">스테이지 / 턴</th>
               <th scope="col">종료 상세 원인</th>
             </tr>
           </thead>

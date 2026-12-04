@@ -3,47 +3,65 @@
 
   /* =========================================================================
    * 1. 게임 핵심 상수 및 단일 난이도 조정 변수 (T02-C20)
-   * - 7칸 횡스크롤 타일 보드 (index 0 ~ 6)
+   * - 5행 × 12열 2차원 전술 타일 보드 (row 0..4, col 0..11)
    * ========================================================================= */
   const GAME_CONFIG = Object.freeze({
     storageKey: "pixelChronicle_soloArena_v1",
-    tileCount: 7,
+    gridRows: 5,
+    gridCols: 12,
     turnTimeLimitMs: 12000,
     maxMp: 4,
     startingMp: 2,
     skillCost: 2,
     ultCost: 4,
-    waveClearHeal: 16,
+    stageClearHeal: 18,
     guardDamageReduction: 0.7,
     backstabBonusRatio: 0.3,
     wallSlamBonusDmg: 12,
+    enemyCollideBonusDmg: 14,
+    spikeTrapDmg: 15,
+    heroSpikeStepDmg: 8,
+    healTileAmt: 6,
+    powerTileBonus: 0.25,
     enemyAtkMultiplier: 1.35,
-    maxParticles: 64,
-    maxFloatingTexts: 18,
-    maxSlashArcs: 12,
-    maxProjectiles: 12,
-    maxAfterimages: 16,
-    maxShockwaves: 10,
+    maxParticles: 72,
+    maxFloatingTexts: 20,
+    maxSlashArcs: 14,
+    maxProjectiles: 14,
+    maxAfterimages: 18,
+    maxShockwaves: 12,
     maxHistoryEntries: 25
   });
 
   const BOARD_GEOM = Object.freeze({
     canvasW: 780,
-    canvasH: 274,
-    startX: 52,
-    tileW: 92,
-    gap: 5,
-    floorY: 198,
-    tileH: 36
+    canvasH: 300,
+    startX: 19,
+    gridTopY: 64,
+    cellW: 60,
+    cellH: 44,
+    gap: 2
   });
 
-  function getTileCenterX(tileIdx) {
-    const clamped = Math.max(0, Math.min(GAME_CONFIG.tileCount - 1, tileIdx));
-    return BOARD_GEOM.startX + clamped * (BOARD_GEOM.tileW + BOARD_GEOM.gap) + BOARD_GEOM.tileW / 2;
+  function getCellCenter(r, c) {
+    const cr = Math.max(0, Math.min(GAME_CONFIG.gridRows - 1, r));
+    const cc = Math.max(0, Math.min(GAME_CONFIG.gridCols - 1, c));
+    return {
+      x: BOARD_GEOM.startX + cc * (BOARD_GEOM.cellW + BOARD_GEOM.gap) + BOARD_GEOM.cellW / 2,
+      y: BOARD_GEOM.gridTopY + cr * (BOARD_GEOM.cellH + BOARD_GEOM.gap) + BOARD_GEOM.cellH / 2
+    };
+  }
+
+  function cellKey(r, c) {
+    return `${r},${c}`;
+  }
+
+  function manhattanDist(r1, c1, r2, c2) {
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2);
   }
 
   /* =========================================================================
-   * 2. 대표 도트 영웅 4종 (동물 2종 + 판타지 2종) 및 3웨이브 몬스터 정의
+   * 2. 대표 도트 영웅 4종, 유물 8종, 업적 4종, 5스테이지 및 몬스터 5종 정의
    * ========================================================================= */
   const HEROES = [
     {
@@ -52,18 +70,17 @@
       originTag: "동물",
       category: "수호·반격형",
       traitText: "반격 강화 · 파도 부메랑 넉백",
-      maxHp: 138,
-      attackDmg: 18,
+      maxHp: 148,
+      attackDmg: 19,
       skillName: "조개 부메랑",
-      skillDmg: 24,
-      skillHeal: 4,
-      guardReflectDmg: 16,
-      focusHeal: 10,
+      skillDmg: 25,
+      skillHeal: 5,
+      guardReflectDmg: 17,
+      focusHeal: 11,
       ultName: "해일 쓰나미",
       ultDmg: 42,
       breakBonusDmg: 8,
-      armorPierceRatio: 0.55,
-      accentColor: "#1d4ed8",
+      armorPierceRatio: 0.6,
       slashColor: "#38bdf8",
       projColor: "#38bdf8"
     },
@@ -73,18 +90,17 @@
       originTag: "동물",
       category: "속공·파쇄형",
       traitText: "교차 급습 · 뇌전 관통 돌진",
-      maxHp: 120,
-      attackDmg: 21,
+      maxHp: 130,
+      attackDmg: 22,
       skillName: "뇌전 돌진",
-      skillDmg: 26,
+      skillDmg: 27,
       skillHeal: 0,
-      guardReflectDmg: 12,
-      focusHeal: 8,
+      guardReflectDmg: 13,
+      focusHeal: 9,
       ultName: "뇌전 참격",
       ultDmg: 46,
       breakBonusDmg: 14,
-      armorPierceRatio: 0.6,
-      accentColor: "#4338ca",
+      armorPierceRatio: 0.65,
       slashColor: "#facc15",
       projColor: "#fde047"
     },
@@ -94,18 +110,17 @@
       originTag: "판타지",
       category: "재생·마법형",
       traitText: "집중 재생 · 산성 탄환 넉백",
-      maxHp: 132,
-      attackDmg: 17,
+      maxHp: 142,
+      attackDmg: 18,
       skillName: "산성 탄환",
-      skillDmg: 22,
+      skillDmg: 23,
       skillHeal: 8,
-      guardReflectDmg: 12,
+      guardReflectDmg: 13,
       focusHeal: 18,
       ultName: "프리즘 노바",
       ultDmg: 43,
       breakBonusDmg: 10,
-      armorPierceRatio: 0.78,
-      accentColor: "#047857",
+      armorPierceRatio: 0.8,
       slashColor: "#34d399",
       projColor: "#10b981"
     },
@@ -114,154 +129,224 @@
       name: "용기사 드레이크",
       originTag: "판타지",
       category: "화염·돌파형",
-      traitText: "방어 관통 · 화염 창 투척",
-      maxHp: 126,
-      attackDmg: 20,
+      traitText: "방어 관통 · 화염 용창 투척",
+      maxHp: 136,
+      attackDmg: 21,
       skillName: "화염 용창",
-      skillDmg: 28,
+      skillDmg: 29,
       skillHeal: 0,
-      guardReflectDmg: 13,
-      focusHeal: 8,
+      guardReflectDmg: 14,
+      focusHeal: 9,
       ultName: "용의 메테오",
       ultDmg: 49,
       breakBonusDmg: 11,
-      armorPierceRatio: 0.88,
-      accentColor: "#b91c1c",
+      armorPierceRatio: 0.9,
       slashColor: "#fb923c",
       projColor: "#f97316"
     }
   ];
 
-  const WAVES = [
-    {
-      waveNumber: 1,
+  const RELIC_POOL = [
+    { id: "flameBlade", name: "화염 검기", badge: "공격 +6", desc: "기본 공격 및 반격 피해 +6 증가" },
+    { id: "galeBoots", name: "질풍 부츠", badge: "회피 치유", desc: "위험 타일 회피 성공 시 체력 +8 회복" },
+    { id: "shatterRune", name: "파쇄 룬", badge: "충돌 2배", desc: "벽·적끼리 충돌 추가 피해 2배" },
+    { id: "manaCrystal", name: "마력 수정", badge: "마나 보너스", desc: "공격·스킬 후 매 턴 MP +1 추가 확보" },
+    { id: "vitalHeart", name: "생명의 핵", badge: "최대 HP+24", desc: "최대 체력 +24 및 즉시 +24 회복" },
+    { id: "shadowCloak", name: "그림자 망토", badge: "급습 2배", desc: "교차 대시 후 등 뒤 급습 보너스 +60%" },
+    { id: "ironAegis", name: "강철 아이기스", badge: "방어 반격", desc: "방어 시 피해 85% 감소 및 반격 +8" },
+    { id: "stormCore", name: "폭풍 코어", badge: "스킬 강화", desc: "스킬·필살기 피해 +10 증가" }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: "wallOrCollideKill", label: "충돌 제압가", desc: "벽 또는 적끼리 충돌로 적 처치" },
+    { id: "dodgeFive", label: "곡예 회피왕", desc: "한 판에 위험 타일 5회 회피" },
+    { id: "bossPhase2Clear", label: "용왕 토벌자", desc: "2페이즈 암흑룡 격파" },
+    { id: "allHeroesCleared", label: "4영웅 마스터", desc: "4종 영웅 모두 스테이지 완주" }
+  ];
+
+  const ENEMY_TEMPLATES = {
+    goblin: {
       id: "goblin",
-      name: "숲 고블린 정찰병",
-      stageName: "비취 숲 7타일 길목",
-      maxHp: 72,
-      timeoutDmg: 11,
+      name: "숲 고블린",
+      maxHp: 68,
+      timeoutDmg: 10,
+      patterns: [
+        { type: "strike", label: "단검 베기", shape: "line", range: 1, baseDmg: 12 },
+        { type: "charge", label: "독단검 차징", shape: "none", range: 0, baseDmg: 0 },
+        { type: "heavy", label: "도약 2칸 기습", shape: "line", range: 2, baseDmg: 20 },
+        { type: "guard", label: "방패 경계", shape: "line", range: 1, baseDmg: 6 }
+      ]
+    },
+    skeleton: {
+      id: "skeleton",
+      name: "해골 창병",
+      maxHp: 88,
+      timeoutDmg: 12,
+      patterns: [
+        { type: "pierce", label: "2칸 창 찌르기", shape: "line", range: 2, baseDmg: 15 },
+        { type: "guard", label: "철벽 방패", shape: "line", range: 1, baseDmg: 8 },
+        { type: "charge", label: "망령 창기 차징", shape: "none", range: 0, baseDmg: 0 },
+        { type: "heavy", label: "대검 2칸 강타", shape: "line", range: 2, baseDmg: 23 }
+      ]
+    },
+    golem: {
+      id: "golem",
+      name: "용암 골렘",
+      isBoss: true,
+      maxHp: 112,
+      timeoutDmg: 14,
+      patterns: [
+        { type: "heavy", label: "주변 3×3 지진파", shape: "aura", range: 1, baseDmg: 20 },
+        { type: "charge", label: "용암 코어 차징", shape: "none", range: 0, baseDmg: 0 },
+        { type: "breath", label: "전방 3칸 용암 분출", shape: "line", range: 3, baseDmg: 25 },
+        { type: "guard", label: "화강암 갑옷", shape: "aura", range: 1, baseDmg: 9 }
+      ]
+    },
+    darkMage: {
+      id: "darkMage",
+      name: "암흑 마법사",
+      maxHp: 78,
+      timeoutDmg: 13,
+      patterns: [
+        { type: "meteor", label: "십자 5타일 저주", shape: "crossTarget", range: 1, baseDmg: 17 },
+        { type: "charge", label: "암흑 영창", shape: "none", range: 0, baseDmg: 0 },
+        { type: "breath", label: "직선 4칸 어둠 광선", shape: "line", range: 4, baseDmg: 22 }
+      ]
+    },
+    bossDragon: {
+      id: "bossDragon",
+      name: "심연의 암흑룡",
+      isBoss: true,
+      maxHp: 150,
+      timeoutDmg: 16,
+      patterns: [
+        { type: "strike", label: "전방 2칸 용발톱", shape: "line", range: 2, baseDmg: 17 },
+        { type: "charge", label: "심연 브레스 차징", shape: "none", range: 0, baseDmg: 0 },
+        { type: "breath", label: "전방 4칸 암흑 브레스", shape: "line", range: 4, baseDmg: 27 },
+        { type: "meteor", label: "3타일 메테오 낙하", shape: "crossTarget", range: 1, baseDmg: 22 },
+        { type: "heavy", label: "주변 3×3 용왕 포효", shape: "aura", range: 1, baseDmg: 24 }
+      ],
+      phase2Patterns: [
+        { type: "breath", label: "[각성] 전방 5칸 심연 브레스!", shape: "line", range: 5, baseDmg: 31 },
+        { type: "meteor", label: "[각성] 십자 5타일 메테오!", shape: "crossTarget", range: 1, baseDmg: 26 },
+        { type: "heavy", label: "[각성] 주변 3×3 파멸 충격!", shape: "aura", range: 1, baseDmg: 28 },
+        { type: "charge", label: "[각성] 초신성 차징!", shape: "none", range: 0, baseDmg: 0 }
+      ]
+    }
+  };
+
+  const STAGES = [
+    {
+      stageNumber: 1,
+      name: "비취 숲 관문",
       skyTop: "#1e293b",
       skyBottom: "#334155",
-      floorMain: "#3f6212",
-      floorSub: "#365314",
+      floorMain: "#365314",
+      floorSub: "#1e293b",
       accentTorch: "#facc15",
-      patterns: [
-        { type: "strike", label: "전방 1칸 단검 베기", range: 1, baseDmg: 12, lungeOnAttack: true },
-        { type: "charge", label: "독단검 차징! (1·2번으로 파쇄)", range: 0, baseDmg: 0 },
-        { type: "heavy", label: "전방 2칸 도약 기습!", range: 2, baseDmg: 21, lungeOnAttack: true },
-        { type: "guard", label: "나무 방패 경계 (근접 반격)", range: 1, baseDmg: 6 }
+      spawns: [
+        { id: "goblin", r: 0, c: 9 },
+        { id: "goblin", r: 2, c: 10 },
+        { id: "goblin", r: 4, c: 9 }
+      ],
+      specialTiles: [
+        { r: 2, c: 5, type: "heal" },
+        { r: 2, c: 8, type: "spike" },
+        { r: 1, c: 3, type: "power" }
       ]
     },
     {
-      waveNumber: 2,
-      id: "skeleton",
-      name: "고대 해골 창병",
-      stageName: "석조 지하 회랑",
-      maxHp: 96,
-      timeoutDmg: 13,
+      stageNumber: 2,
+      name: "고대 석조 회랑",
       skyTop: "#0f172a",
       skyBottom: "#1e3a8a",
       floorMain: "#334155",
       floorSub: "#1e293b",
       accentTorch: "#38bdf8",
-      patterns: [
-        { type: "pierce", label: "전방 2칸 직선 창 찌르기", range: 2, baseDmg: 15 },
-        { type: "guard", label: "철벽 방패 (스킬·필살기 관통)", range: 1, baseDmg: 8 },
-        { type: "charge", label: "망령 창기 차징! (파쇄 찬스)", range: 0, baseDmg: 0 },
-        { type: "heavy", label: "전방 2칸 대검 강타!", range: 2, baseDmg: 24, knockbackHero: 1 }
+      spawns: [
+        { id: "skeleton", r: 1, c: 9 },
+        { id: "skeleton", r: 3, c: 10 }
+      ],
+      specialTiles: [
+        { r: 1, c: 6, type: "spike" },
+        { r: 3, c: 7, type: "spike" },
+        { r: 2, c: 4, type: "power" },
+        { r: 4, c: 2, type: "heal" }
       ]
     },
     {
-      waveNumber: 3,
-      id: "bossDragon",
-      name: "심연의 암흑룡",
-      stageName: "심연의 용왕성",
-      maxHp: 136,
-      timeoutDmg: 16,
+      stageNumber: 3,
+      name: "용암 대장간 (중간 보스)",
+      skyTop: "#271414",
+      skyBottom: "#7c2d12",
+      floorMain: "#451a03",
+      floorSub: "#291512",
+      accentTorch: "#fb923c",
+      spawns: [
+        { id: "golem", r: 2, c: 9 },
+        { id: "goblin", r: 0, c: 8 }
+      ],
+      specialTiles: [
+        { r: 2, c: 6, type: "spike" },
+        { r: 1, c: 4, type: "power" },
+        { r: 3, c: 4, type: "power" },
+        { r: 0, c: 2, type: "heal" }
+      ]
+    },
+    {
+      stageNumber: 4,
+      name: "어둠의 첨탑",
+      skyTop: "#17153b",
+      skyBottom: "#3b0764",
+      floorMain: "#2e1065",
+      floorSub: "#1e1b4b",
+      accentTorch: "#c084fc",
+      spawns: [
+        { id: "darkMage", r: 1, c: 10 },
+        { id: "darkMage", r: 3, c: 10 },
+        { id: "skeleton", r: 2, c: 7 }
+      ],
+      specialTiles: [
+        { r: 2, c: 3, type: "heal" },
+        { r: 1, c: 5, type: "power" },
+        { r: 2, c: 9, type: "spike" },
+        { r: 4, c: 6, type: "spike" }
+      ]
+    },
+    {
+      stageNumber: 5,
+      name: "심연의 용왕성 (최종 보스)",
       skyTop: "#1e1b4b",
       skyBottom: "#4c1d95",
       floorMain: "#312e81",
       floorSub: "#1e1b4b",
       accentTorch: "#f43f5e",
-      patterns: [
-        { type: "strike", label: "전방 2칸 용발톱 할퀴기", range: 2, baseDmg: 17 },
-        { type: "charge", label: "심연 브레스 차징! (파쇄 가능)", range: 0, baseDmg: 0 },
-        { type: "breath", label: "전방 3칸 암흑 브레스!", range: 3, baseDmg: 29 },
-        { type: "meteor", label: "3타일 메테오 낙하 예고!", range: 0, baseDmg: 23, isMeteor: true },
-        { type: "tail", label: "양옆 1칸 꼬리 후려치기!", range: 1, baseDmg: 24, bothSides: true }
+      spawns: [
+        { id: "bossDragon", r: 2, c: 9 },
+        { id: "skeleton", r: 0, c: 8 }
+      ],
+      specialTiles: [
+        { r: 4, c: 2, type: "heal" },
+        { r: 2, c: 4, type: "power" },
+        { r: 1, c: 7, type: "spike" },
+        { r: 3, c: 7, type: "spike" }
       ]
     }
   ];
 
   /* =========================================================================
-   * 3. 16×16 커스텀 도트 픽셀 스프라이트 (7종 캐릭터)
+   * 3. 16×16 커스텀 도트 픽셀 스프라이트 (영웅 4종 + 몬스터 5종)
    * ========================================================================= */
   const PIXEL_PALETTES = {
-    otter: {
-      "#": "#0f172a",
-      B: "#92400e",
-      b: "#b45309",
-      C: "#fef3c7",
-      H: "#1d4ed8",
-      Y: "#facc15",
-      S: "#e0f2fe",
-      s: "#38bdf8",
-      W: "#ffffff"
-    },
-    cat: {
-      "#": "#0f172a",
-      D: "#312e81",
-      d: "#4338ca",
-      C: "#38bdf8",
-      Y: "#facc15",
-      W: "#ffffff",
-      G: "#e2e8f0"
-    },
-    slime: {
-      "#": "#0f172a",
-      E: "#10b981",
-      e: "#34d399",
-      L: "#a7f3d0",
-      H: "#1e3a8a",
-      Y: "#facc15",
-      W: "#ffffff"
-    },
-    dragonKnight: {
-      "#": "#0f172a",
-      R: "#dc2626",
-      r: "#991b1b",
-      Y: "#facc15",
-      O: "#fb923c",
-      S: "#cbd5e1",
-      W: "#ffffff"
-    },
-    goblin: {
-      "#": "#0f172a",
-      G: "#65a30d",
-      g: "#4d7c0f",
-      C: "#78350f",
-      R: "#ef4444",
-      S: "#cbd5e1",
-      Y: "#eab308"
-    },
-    skeleton: {
-      "#": "#0f172a",
-      W: "#f8fafc",
-      G: "#94a3b8",
-      D: "#475569",
-      d: "#cbd5e1",
-      C: "#38bdf8",
-      B: "#1e40af"
-    },
-    bossDragon: {
-      "#": "#0f172a",
-      P: "#6d28d9",
-      p: "#4c1d95",
-      Y: "#facc15",
-      R: "#f43f5e",
-      O: "#fb7185",
-      W: "#ffffff"
-    }
+    otter: { "#": "#0f172a", B: "#92400e", C: "#fef3c7", H: "#1d4ed8", Y: "#facc15", S: "#e0f2fe", s: "#38bdf8", W: "#ffffff" },
+    cat: { "#": "#0f172a", D: "#312e81", C: "#38bdf8", Y: "#facc15", G: "#e2e8f0" },
+    slime: { "#": "#0f172a", E: "#10b981", e: "#34d399", L: "#a7f3d0", H: "#1e3a8a", Y: "#facc15", W: "#ffffff" },
+    dragonKnight: { "#": "#0f172a", R: "#dc2626", r: "#991b1b", Y: "#facc15", O: "#fb923c", S: "#cbd5e1" },
+    goblin: { "#": "#0f172a", G: "#65a30d", g: "#4d7c0f", C: "#78350f", R: "#ef4444", S: "#cbd5e1", Y: "#eab308" },
+    skeleton: { "#": "#0f172a", W: "#f8fafc", G: "#94a3b8", D: "#475569", d: "#cbd5e1", C: "#38bdf8", B: "#1e40af" },
+    golem: { "#": "#0f172a", K: "#44403c", k: "#78716c", O: "#ea580c", Y: "#facc15", R: "#dc2626" },
+    darkMage: { "#": "#0f172a", P: "#581c87", p: "#7e22ce", R: "#f43f5e", C: "#e879f9", D: "#1e1b4b" },
+    bossDragon: { "#": "#0f172a", P: "#6d28d9", Y: "#facc15", R: "#f43f5e", O: "#fb7185" }
   };
 
   const PIXEL_GRIDS = {
@@ -373,6 +458,42 @@
       "...#WW#..#WW#...",
       "...####..####..."
     ],
+    golem: [
+      "...##########...",
+      "..#KKKKKKKKKK#..",
+      ".#Kk#O#KK#O#kK#.",
+      ".#KK#Y#KK#Y#KK#.",
+      ".#KKKKKKKKKKKK#.",
+      "##KK#OOOOOO#KK##",
+      "#KkK#OYYYYO#KkK#",
+      "#KKK#OORROO#KKK#",
+      "#KKKK#OOOO#KKKK#",
+      ".#KKKK#OO#KKKK#.",
+      ".##KKKKKKKKKK##.",
+      "...#KKKKKKKK#...",
+      "...#KKK##KKK#...",
+      "...#KK#..#KK#...",
+      "..#KKK#..#KKK#..",
+      "..#####..#####.."
+    ],
+    darkMage: [
+      ".....######.....",
+      "....#PPPPPP#....",
+      "...#PppppppP#...",
+      "..#PPPPPPPPPP#..",
+      "..#PDDDDDDDDP#..",
+      "..#PD#R##R#DP#..",
+      "...#PDDDDDDP#...",
+      "..##PPPPPPPP##R.",
+      ".#pp#PPPPPP#p#C#",
+      "#PPP#PPCCPP#P#R#",
+      ".##.#PPPPPP#.#D.",
+      "....#PPPPPP#.#..",
+      "....#PP##PP#....",
+      "...#PP#..#PP#...",
+      "...#DD#..#DD#...",
+      "...####..####..."
+    ],
     bossDragon: [
       ".##..........##.",
       "#YY#...##...#YY#",
@@ -403,12 +524,14 @@
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       bestScore: 0,
       totalRuns: 0,
       totalClears: 0,
       lastOutcome: "기록 없음",
       selectedHeroId: "otter",
+      clearedHeroes: [],
+      achievements: [],
       settings: {
         muted: false,
         reduceMotion: Boolean(prefersReduce)
@@ -421,6 +544,10 @@
     return HEROES.some((h) => h.id === id);
   }
 
+  function isValidAchievementId(id) {
+    return ACHIEVEMENTS.some((a) => a.id === id);
+  }
+
   function sanitizeHistoryEntry(item, idx) {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
       return null;
@@ -428,7 +555,7 @@
     const outcome = item.outcome === "성공" || item.outcome === "실패" ? item.outcome : null;
     const score = Number(item.score);
     const elapsedSec = Number(item.elapsedSec);
-    const waveReached = Number(item.waveReached);
+    const stageReached = Number(item.stageReached ?? item.waveReached);
     const turns = Number(item.turns);
     const atkMultiplier = Number(item.atkMultiplier);
 
@@ -438,9 +565,9 @@
       score < 0 ||
       !Number.isFinite(elapsedSec) ||
       elapsedSec < 0 ||
-      !Number.isInteger(waveReached) ||
-      waveReached < 1 ||
-      waveReached > 3 ||
+      !Number.isInteger(stageReached) ||
+      stageReached < 1 ||
+      stageReached > STAGES.length ||
       !Number.isInteger(turns) ||
       turns < 0 ||
       !Number.isFinite(atkMultiplier) ||
@@ -457,7 +584,7 @@
       outcome,
       score: Math.round(score),
       elapsedSec: Number(elapsedSec.toFixed(1)),
-      waveReached,
+      stageReached,
       turns,
       reason: typeof item.reason === "string" && item.reason.trim() ? item.reason.trim().slice(0, 60) : "-"
     };
@@ -541,6 +668,14 @@
         ? parsed.lastOutcome.trim()
         : ((hadCorruption = true), defaults.lastOutcome);
 
+    const clearedHeroes = Array.isArray(parsed.clearedHeroes)
+      ? [...new Set(parsed.clearedHeroes.filter((id) => typeof id === "string" && isValidHeroId(id)))]
+      : (parsed.clearedHeroes === undefined ? [] : ((hadCorruption = true), []));
+
+    const achievements = Array.isArray(parsed.achievements)
+      ? [...new Set(parsed.achievements.filter((id) => typeof id === "string" && isValidAchievementId(id)))]
+      : (parsed.achievements === undefined ? [] : ((hadCorruption = true), []));
+
     let muted = defaults.settings.muted;
     let reduceMotion = defaults.settings.reduceMotion;
     if (parsed.settings && typeof parsed.settings === "object" && !Array.isArray(parsed.settings)) {
@@ -573,12 +708,14 @@
     }
 
     const sanitized = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       bestScore,
       totalRuns,
       totalClears,
       lastOutcome,
       selectedHeroId,
+      clearedHeroes,
+      achievements,
       settings: { muted, reduceMotion },
       runHistory
     };
@@ -595,12 +732,12 @@
     return {
       data: sanitized,
       status: "ok",
-      message: "최고 점수·누적 전적·환경 설정이 정상 유지되고 있습니다."
+      message: "최고 점수·영웅 정복·업적·설정이 정상 유지되고 있습니다."
     };
   }
 
   /* =========================================================================
-   * 5. 절차적 Web Audio 타격·이동·스킬 효과음 합성기 (T02-C26, C27)
+   * 5. 절차적 Web Audio 효과음 합성기 (T02-C26, C27)
    * ========================================================================= */
   const SoundEngine = (() => {
     let ctx = null;
@@ -609,13 +746,9 @@
     const activeNodes = new Set();
 
     function ensureContext() {
-      if (muted) {
-        return false;
-      }
+      if (muted) return false;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) {
-        return false;
-      }
+      if (!AudioCtx) return false;
       if (!ctx) {
         ctx = new AudioCtx();
         masterGain = ctx.createGain();
@@ -633,9 +766,7 @@
         try {
           node.stop();
           node.disconnect();
-        } catch (_e) {
-          // 이미 정지된 노드 무시
-        }
+        } catch (_e) {}
       });
       activeNodes.clear();
     }
@@ -645,15 +776,11 @@
       if (masterGain && ctx) {
         masterGain.gain.setValueAtTime(muted ? 0 : 0.16, ctx.currentTime);
       }
-      if (muted) {
-        stopAllActive();
-      }
+      if (muted) stopAllActive();
     }
 
     function playSweep(startFreq, endFreq, offsetSec, durationSec, type = "square", peak = 0.65) {
-      if (muted || !ensureContext() || !ctx || !masterGain) {
-        return;
-      }
+      if (muted || !ensureContext() || !ctx || !masterGain) return;
       const t0 = ctx.currentTime + offsetSec;
       const osc = ctx.createOscillator();
       const env = ctx.createGain();
@@ -680,9 +807,7 @@
     }
 
     function playNoiseHit(offsetSec, durationSec, filterFreq = 1100, peak = 0.5) {
-      if (muted || !ensureContext() || !ctx || !masterGain) {
-        return;
-      }
+      if (muted || !ensureContext() || !ctx || !masterGain) return;
       const sampleCount = Math.max(64, Math.floor(ctx.sampleRate * durationSec));
       const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
       const ch = buffer.getChannelData(0);
@@ -719,12 +844,10 @@
     }
 
     function triggerEventSound(eventType) {
-      if (muted) {
-        return;
-      }
+      if (muted) return;
       switch (eventType) {
         case "step":
-          playSweep(240, 340, 0, 0.045, "triangle", 0.35);
+          playSweep(240, 340, 0, 0.045, "triangle", 0.34);
           break;
         case "dash":
           playSweep(320, 760, 0, 0.08, "triangle", 0.5);
@@ -753,6 +876,10 @@
         case "focus":
           playSweep(360, 540, 0, 0.08, "sine", 0.48);
           break;
+        case "relic":
+          playSweep(440, 660, 0, 0.08, "triangle", 0.55);
+          playSweep(660, 990, 0.07, 0.12, "triangle", 0.6);
+          break;
         case "ultimate":
           playSweep(280, 960, 0, 0.12, "square", 0.6);
           playSweep(880, 190, 0.11, 0.18, "sawtooth", 0.7);
@@ -778,80 +905,125 @@
       }
     }
 
-    return {
-      setMuted,
-      triggerEventSound,
-      isMuted: () => muted
-    };
+    return { setMuted, triggerEventSound, isMuted: () => muted };
   })();
 
   /* =========================================================================
-   * 6. 런타임 상태 구조 (현재 판 상태 vs 보존 데이터 완전 분리)
+   * 6. 런타임 상태 구조 (5×12 2D 보드 · 다중 적 · 유물 · 특수 타일)
    * ========================================================================= */
   const bootLoad = loadPersistedData();
   let persisted = bootLoad.data;
-  let storageStatus = {
-    code: bootLoad.status,
-    message: bootLoad.message
-  };
-
+  let storageStatus = { code: bootLoad.status, message: bootLoad.message };
   SoundEngine.setMuted(persisted.settings.muted);
 
   function getSelectedHero() {
     return HEROES.find((h) => h.id === persisted.selectedHeroId) || HEROES[0];
   }
 
-  function computeEnemyDangerTiles(enemyTile, heroTile, wave, pattern, stunned) {
-    if (stunned || !pattern || pattern.type === "charge") {
-      return [];
-    }
-    const dirToHero = heroTile >= enemyTile ? 1 : -1;
-    const tiles = [];
+  let nextEnemyUid = 1;
 
-    if (pattern.isMeteor) {
-      // 메테오 예고: 현재 영웅 위치 + 양옆 또는 보스 전방 3타일 낙하
-      for (let offset = -1; offset <= 1; offset += 1) {
-        const t = heroTile + offset;
-        if (t >= 0 && t < GAME_CONFIG.tileCount && t !== enemyTile) {
-          tiles.push(t);
+  function getEnemyPatternObj(enemy) {
+    const tpl = ENEMY_TEMPLATES[enemy.id];
+    if (enemy.stunned) {
+      return { type: "stunned", label: "기절!", shape: "none", range: 0, baseDmg: 0 };
+    }
+    const list = enemy.phase2 && tpl.phase2Patterns ? tpl.phase2Patterns : tpl.patterns;
+    return list[enemy.patternIndex % list.length];
+  }
+
+  function computeEnemyDangerCells(enemy, heroR, heroC) {
+    if (!enemy || enemy.hp <= 0 || enemy.stunned) return [];
+    const pat = getEnemyPatternObj(enemy);
+    if (!pat || pat.shape === "none") return [];
+
+    const cells = [];
+    const addCell = (r, c) => {
+      if (r >= 0 && r < GAME_CONFIG.gridRows && c >= 0 && c < GAME_CONFIG.gridCols) {
+        if (!cells.some((x) => x.r === r && x.c === c)) {
+          cells.push({ r, c });
         }
       }
-      if (tiles.length === 0) {
-        const fallback = enemyTile + dirToHero;
-        if (fallback >= 0 && fallback < GAME_CONFIG.tileCount) tiles.push(fallback);
+    };
+
+    if (pat.shape === "aura") {
+      for (let dr = -1; dr <= 1; dr += 1) {
+        for (let dc = -1; dc <= 1; dc += 1) {
+          if (dr === 0 && dc === 0) continue;
+          addCell(enemy.r + dr, enemy.c + dc);
+        }
       }
-      return tiles;
+      return cells;
     }
 
-    if (pattern.bothSides) {
-      [enemyTile - 1, enemyTile + 1].forEach((t) => {
-        if (t >= 0 && t < GAME_CONFIG.tileCount) tiles.push(t);
-      });
-      return tiles;
+    if (pat.shape === "crossTarget") {
+      addCell(heroR, heroC);
+      if (enemy.phase2 || enemy.id === "darkMage") {
+        addCell(heroR - 1, heroC);
+        addCell(heroR + 1, heroC);
+        addCell(heroR, heroC - 1);
+        addCell(heroR, heroC + 1);
+      } else {
+        addCell(heroR, heroC - 1);
+        addCell(heroR, heroC + 1);
+      }
+      return cells.filter((pt) => !(pt.r === enemy.r && pt.c === enemy.c));
     }
 
-    const range = Math.max(1, pattern.range || 1);
-    for (let step = 1; step <= range; step += 1) {
-      const t = enemyTile + dirToHero * step;
-      if (t >= 0 && t < GAME_CONFIG.tileCount) {
-        tiles.push(t);
-      }
+    // 직선 공격: 영웅이 같은 행 또는 열에 가까우면 해당 주축 방향으로 사거리만큼 공격
+    const drDiff = heroR - enemy.r;
+    const dcDiff = heroC - enemy.c;
+    let stepR = 0;
+    let stepC = 0;
+    if (Math.abs(dcDiff) >= Math.abs(drDiff)) {
+      stepC = dcDiff >= 0 ? 1 : -1;
+    } else {
+      stepR = drDiff >= 0 ? 1 : -1;
     }
-    return tiles;
+
+    const range = Math.max(1, pat.range || 1);
+    for (let s = 1; s <= range; s += 1) {
+      addCell(enemy.r + stepR * s, enemy.c + stepC * s);
+    }
+    return cells;
+  }
+
+  function spawnStageEnemies(stage, heroR, heroC) {
+    return stage.spawns.map((sp) => {
+      const tpl = ENEMY_TEMPLATES[sp.id];
+      const enemy = {
+        uid: nextEnemyUid++,
+        id: tpl.id,
+        name: tpl.name,
+        isBoss: Boolean(tpl.isBoss),
+        hp: tpl.maxHp,
+        maxHp: tpl.maxHp,
+        r: sp.r,
+        c: sp.c,
+        facing: heroC >= sp.c ? 1 : -1,
+        patternIndex: 0,
+        stunned: false,
+        phase2: false,
+        dangerCells: []
+      };
+      enemy.dangerCells = computeEnemyDangerCells(enemy, heroR, heroC);
+      return enemy;
+    });
   }
 
   function createFreshMatchState(phase = "READY") {
     const hero = getSelectedHero();
-    const firstWave = WAVES[0];
-    const firstPattern = firstWave.patterns[0];
-    const heroTile = 1;
-    const enemyTile = 5;
+    const firstStage = STAGES[0];
+    const heroR = 2;
+    const heroC = 1;
+    const enemies = spawnStageEnemies(firstStage, heroR, heroC);
 
     return {
-      phase, // READY | PLAYING | PAUSED | VICTORY | DEFEAT
-      waveIndex: 0,
+      phase, // READY | PLAYING | REWARD | PAUSED | VICTORY | DEFEAT
+      pausedReturnPhase: "PLAYING",
+      stageIndex: 0,
       turn: phase === "PLAYING" ? 1 : 0,
       actionCount: 0,
+      dodgeCount: 0,
       score: 0,
       elapsedMs: 0,
       turnRemainingMs: GAME_CONFIG.turnTimeLimitMs,
@@ -859,20 +1031,18 @@
       heroHp: hero.maxHp,
       heroMaxHp: hero.maxHp,
       heroMp: GAME_CONFIG.startingMp,
-      heroTile,
+      heroR,
+      heroC,
       heroFacing: 1,
       backstabReady: false,
-      enemyHp: firstWave.maxHp,
-      enemyMaxHp: firstWave.maxHp,
-      enemyTile,
-      enemyFacing: -1,
-      enemyPatternIndex: 0,
-      enemyStunned: false,
-      dangerTiles: computeEnemyDangerTiles(enemyTile, heroTile, firstWave, firstPattern, false),
+      relics: [],
+      rewardChoices: [],
+      enemies,
+      specialTiles: firstStage.specialTiles.map((t) => ({ ...t })),
       lastLog:
         phase === "PLAYING"
-          ? `Wave 1 [${firstWave.name}] 출현! ←·→ 이동으로 위험 타일을 피하고 Z/X/C/V로 반격하세요.`
-          : "영웅을 고르고 [전투 시작]을 누르거나 ←·→ / Z·X·C·V 키로 즉시 출격하세요.",
+          ? `Stage 1 [${firstStage.name}] 시작! ↑↓←→ 이동으로 위험 타일을 피하고 Z/X/C/V로 격파하세요.`
+          : "영웅을 고르고 [전투 시작]을 누르거나 ↑↓←→ / Z·X·C·V 키로 즉시 출격하세요.",
       endReason: "",
       windowFocused: true
     };
@@ -880,39 +1050,43 @@
 
   let match = createFreshMatchState("READY");
 
+  function hasRelic(relicId) {
+    return match.relics.some((r) => r.id === relicId);
+  }
+
+  function getAliveEnemies() {
+    return match.enemies.filter((e) => e.hp > 0);
+  }
+
+  function getAllDangerSet() {
+    const set = new Set();
+    getAliveEnemies().forEach((e) => {
+      e.dangerCells.forEach((pt) => set.add(cellKey(pt.r, pt.c)));
+    });
+    return set;
+  }
+
+  function getSpecialTileAt(r, c) {
+    return match.specialTiles.find((t) => t.r === r && t.c === c) || null;
+  }
+
   /* =========================================================================
-   * 7. 고밀도 타격감 도트 VFX & 다중 포즈 애니메이션 엔진 (T02-C12, C15, C27)
+   * 7. 2D 다중 적 애니메이션 & VFX 엔진 (T02-C12, C15, C16, C27)
    * ========================================================================= */
   function createUnitAnimState(pose = "idle", dir = 1) {
-    return {
-      pose,
-      elapsedMs: 0,
-      durationMs: 0,
-      fromX: 0,
-      toX: 0,
-      dir,
-      jumpHeight: 0,
-      weaponType: "default"
-    };
+    return { pose, elapsedMs: 0, durationMs: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, dir, jumpHeight: 0 };
   }
 
   const visual = {
     animClockMs: 0,
-    heroVisualX: getTileCenterX(1),
-    enemyVisualX: getTileCenterX(5),
+    heroVisualPos: getCellCenter(2, 1),
     displayHeroHp: HEROES[0].maxHp,
     lagHeroHp: HEROES[0].maxHp,
-    displayEnemyHp: WAVES[0].maxHp,
-    lagEnemyHp: WAVES[0].maxHp,
-    displayEnemyMaxHp: null,
-    enemySpriteIdOverride: null,
     heroAnim: createUnitAnimState("idle", 1),
-    enemyAnim: createUnitAnimState("idle", -1),
     heroHitFlashMs: 0,
-    enemyHitFlashMs: 0,
     heroGuardMs: 0,
+    enemyVisuals: new Map(), // uid -> { x, y, displayHp, lagHp, maxHp, id, name, r, c, facing, hitFlashMs, anim, deadHold }
     screenFlashMs: 0,
-    screenFlashColor: "#facc15",
     shakeMs: 0,
     shakeAmp: 0,
     scheduledEvents: [],
@@ -926,24 +1100,66 @@
     floatingTexts: []
   };
 
+  function syncEnemyVisualMap(clearOld = false) {
+    if (clearOld) {
+      visual.enemyVisuals.clear();
+    }
+    const aliveIds = new Set();
+    match.enemies.forEach((e) => {
+      if (e.hp <= 0) return;
+      aliveIds.add(e.uid);
+      const pos = getCellCenter(e.r, e.c);
+      if (!visual.enemyVisuals.has(e.uid)) {
+        visual.enemyVisuals.set(e.uid, {
+          uid: e.uid,
+          id: e.id,
+          name: e.name,
+          x: pos.x,
+          y: pos.y,
+          displayHp: e.hp,
+          lagHp: e.hp,
+          maxHp: e.maxHp,
+          r: e.r,
+          c: e.c,
+          facing: e.facing,
+          hitFlashMs: 0,
+          anim: createUnitAnimState("idle", e.facing),
+          deadHold: false
+        });
+      } else {
+        const ev = visual.enemyVisuals.get(e.uid);
+        ev.x = pos.x;
+        ev.y = pos.y;
+        ev.displayHp = e.hp;
+        ev.lagHp = e.hp;
+        ev.maxHp = e.maxHp;
+        ev.r = e.r;
+        ev.c = e.c;
+        ev.facing = e.facing;
+        ev.anim = createUnitAnimState("idle", e.facing);
+        ev.deadHold = false;
+      }
+    });
+    for (const uid of visual.enemyVisuals.keys()) {
+      if (!aliveIds.has(uid)) {
+        visual.enemyVisuals.delete(uid);
+      }
+    }
+  }
+
   function flushVisualTimeline() {
     visual.scheduledEvents.length = 0;
-    visual.heroVisualX = getTileCenterX(match.heroTile);
-    visual.enemyVisualX = getTileCenterX(match.enemyTile);
+    const hp = getCellCenter(match.heroR, match.heroC);
+    visual.heroVisualPos = { x: hp.x, y: hp.y };
     visual.displayHeroHp = match.heroHp;
     visual.lagHeroHp = match.heroHp;
-    visual.displayEnemyHp = match.enemyHp;
-    visual.lagEnemyHp = match.enemyHp;
-    visual.displayEnemyMaxHp = null;
-    visual.enemySpriteIdOverride = null;
     visual.heroAnim = createUnitAnimState("idle", match.heroFacing);
-    visual.enemyAnim = createUnitAnimState("idle", match.enemyFacing);
+    syncEnemyVisualMap(true);
   }
 
   function clearVisualEffectsImmediately() {
     flushVisualTimeline();
     visual.heroHitFlashMs = 0;
-    visual.enemyHitFlashMs = 0;
     visual.heroGuardMs = 0;
     visual.screenFlashMs = 0;
     visual.shakeMs = 0;
@@ -959,183 +1175,165 @@
   }
 
   function scheduleVisual(delayMs, fn) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+    if (persisted.settings.reduceMotion) return;
     if (delayMs <= 0) {
       fn();
       return;
     }
-    if (visual.scheduledEvents.length >= 24) {
+    if (visual.scheduledEvents.length >= 28) {
       visual.scheduledEvents.shift();
     }
     visual.scheduledEvents.push({ delayMs, fn });
   }
 
   function setHeroPose(pose, durationMs, opts = {}) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+    if (persisted.settings.reduceMotion) return;
+    const cur = getCellCenter(match.heroR, match.heroC);
     visual.heroAnim = {
       pose,
       elapsedMs: 0,
       durationMs,
-      fromX: opts.fromX ?? visual.heroVisualX,
-      toX: opts.toX ?? getTileCenterX(match.heroTile),
+      fromX: opts.fromX ?? visual.heroVisualPos.x,
+      fromY: opts.fromY ?? visual.heroVisualPos.y,
+      toX: opts.toX ?? cur.x,
+      toY: opts.toY ?? cur.y,
       dir: opts.dir ?? match.heroFacing,
-      jumpHeight: opts.jumpHeight ?? 0,
-      weaponType: opts.weaponType ?? match.heroId
+      jumpHeight: opts.jumpHeight ?? 0
     };
   }
 
-  function setEnemyPose(pose, durationMs, opts = {}) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
-    visual.enemyAnim = {
+  function setEnemyPose(uid, pose, durationMs, opts = {}) {
+    if (persisted.settings.reduceMotion) return;
+    const ev = visual.enemyVisuals.get(uid);
+    if (!ev) return;
+    ev.anim = {
       pose,
       elapsedMs: 0,
       durationMs,
-      fromX: opts.fromX ?? visual.enemyVisualX,
-      toX: opts.toX ?? getTileCenterX(match.enemyTile),
-      dir: opts.dir ?? match.enemyFacing,
-      jumpHeight: opts.jumpHeight ?? 0,
-      weaponType: opts.weaponType ?? getCurrentWave().id
+      fromX: opts.fromX ?? ev.x,
+      fromY: opts.fromY ?? ev.y,
+      toX: opts.toX ?? ev.x,
+      toY: opts.toY ?? ev.y,
+      dir: opts.dir ?? ev.facing,
+      jumpHeight: opts.jumpHeight ?? 0
     };
   }
 
   function pushBounded(arr, limit, item) {
-    if (arr.length >= limit) {
-      arr.shift();
-    }
+    if (arr.length >= limit) arr.shift();
     arr.push(item);
   }
 
   function spawnFloatingText(text, x, y, color, big = false) {
-    if (persisted.settings.reduceMotion || !text) {
-      return;
-    }
+    if (persisted.settings.reduceMotion || !text) return;
     pushBounded(visual.floatingTexts, GAME_CONFIG.maxFloatingTexts, {
       text,
       x,
       y,
       color,
       big,
-      lifeMs: big ? 920 : 740,
-      maxLifeMs: big ? 920 : 740
+      lifeMs: big ? 900 : 720,
+      maxLifeMs: big ? 900 : 720
     });
   }
 
   function spawnSparks(x, y, dir, count, color, speedScale = 1) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+    if (persisted.settings.reduceMotion) return;
     for (let i = 0; i < count; i += 1) {
       const spread = (i / Math.max(1, count) - 0.5) * Math.PI * 1.1;
       const baseAngle = dir >= 0 ? spread : Math.PI + spread;
-      const spd = (80 + (i % 4) * 38) * speedScale;
+      const spd = (80 + (i % 4) * 35) * speedScale;
       pushBounded(visual.particles, GAME_CONFIG.maxParticles, {
         x,
         y,
         vx: Math.cos(baseAngle) * spd,
-        vy: Math.sin(baseAngle) * spd - 35,
-        size: i % 3 === 0 ? 6 : 4,
+        vy: Math.sin(baseAngle) * spd - 30,
+        size: i % 3 === 0 ? 5 : 3.5,
         color,
-        lifeMs: 360 + (i % 3) * 60,
-        maxLifeMs: 480
+        lifeMs: 360 + (i % 3) * 50,
+        maxLifeMs: 460
       });
     }
   }
 
-  function spawnSlashArc(x, y, dir, color, radius = 44) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+  function spawnSlashArc(x, y, dir, color, radius = 32) {
+    if (persisted.settings.reduceMotion) return;
     pushBounded(visual.slashArcs, GAME_CONFIG.maxSlashArcs, {
       x,
       y,
       dir,
       color,
       radius,
-      lifeMs: 250,
-      maxLifeMs: 250
+      lifeMs: 240,
+      maxLifeMs: 240
     });
   }
 
-  function spawnShockwave(x, y, color, maxRadius = 54) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+  function spawnShockwave(x, y, color, maxRadius = 40) {
+    if (persisted.settings.reduceMotion) return;
     pushBounded(visual.shockwaves, GAME_CONFIG.maxShockwaves, {
       x,
       y,
       color,
       maxRadius,
-      lifeMs: 280,
-      maxLifeMs: 280
+      lifeMs: 260,
+      maxLifeMs: 260
     });
   }
 
-  function spawnProjectile(fromX, toX, y, color, size = 14) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+  function spawnProjectile(fromX, fromY, toX, toY, color, size = 11) {
+    if (persisted.settings.reduceMotion) return;
     pushBounded(visual.projectiles, GAME_CONFIG.maxProjectiles, {
       fromX,
+      fromY,
       toX,
-      y,
+      toY,
       color,
       size,
-      lifeMs: 200,
-      maxLifeMs: 200
+      lifeMs: 190,
+      maxLifeMs: 190
     });
   }
 
-  function spawnBreathBeam(fromX, toX, y, color) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
-    pushBounded(visual.breathBeams, 6, {
+  function spawnBreathBeam(fromX, fromY, toX, toY, color) {
+    if (persisted.settings.reduceMotion) return;
+    pushBounded(visual.breathBeams, 8, {
       fromX,
+      fromY,
       toX,
-      y,
+      toY,
       color,
-      lifeMs: 280,
-      maxLifeMs: 280
+      lifeMs: 260,
+      maxLifeMs: 260
     });
   }
 
-  function spawnMeteor(targetX, color = "#f43f5e") {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+  function spawnMeteor(targetX, targetY, color = "#f43f5e") {
+    if (persisted.settings.reduceMotion) return;
     pushBounded(visual.meteors, 12, {
       targetX,
-      startY: 22,
-      endY: 184,
+      startY: Math.max(12, targetY - 120),
+      endY: targetY,
       color,
-      lifeMs: 250,
-      maxLifeMs: 250
+      lifeMs: 240,
+      maxLifeMs: 240
     });
   }
 
-  function spawnAfterimage(spriteId, x, y, facing, color) {
-    if (persisted.settings.reduceMotion) {
-      return;
-    }
+  function spawnAfterimage(spriteId, x, y, facing) {
+    if (persisted.settings.reduceMotion) return;
     pushBounded(visual.afterimages, GAME_CONFIG.maxAfterimages, {
       spriteId,
       x,
       y,
       facing,
-      color,
-      lifeMs: 270,
-      maxLifeMs: 270
+      lifeMs: 250,
+      maxLifeMs: 250
     });
   }
 
   /* =========================================================================
-   * 8. DOM 참조 및 캔버스 초기화
+   * 8. DOM 참조 및 초기 렌더링
    * ========================================================================= */
   const dom = {
     headerMascot: document.getElementById("header-mascot"),
@@ -1146,6 +1344,8 @@
     btnRestartTop: document.getElementById("btn-restart-top"),
     stateBadge: document.getElementById("state-badge"),
     hudWave: document.getElementById("hud-wave"),
+    hudEnemies: document.getElementById("hud-enemies"),
+    hudRelics: document.getElementById("hud-relics"),
     hudTurn: document.getElementById("hud-turn"),
     hudActions: document.getElementById("hud-actions"),
     hudScore: document.getElementById("hud-score"),
@@ -1154,14 +1354,19 @@
     hudElapsed: document.getElementById("hud-elapsed"),
     battleCanvas: document.getElementById("battle-canvas"),
     stageOverlay: document.getElementById("stage-overlay"),
+    overlayCard: document.getElementById("overlay-card"),
     overlayKicker: document.getElementById("overlay-kicker"),
     overlayTitle: document.getElementById("overlay-title"),
     overlayDesc: document.getElementById("overlay-desc"),
+    relicChoices: document.getElementById("relic-choices"),
+    overlayActions: document.getElementById("overlay-actions"),
     btnOverlayPrimary: document.getElementById("btn-overlay-primary"),
     battleLogText: document.getElementById("battle-log-text"),
     selectedHeroSummary: document.getElementById("selected-hero-summary"),
     heroRoster: document.getElementById("hero-roster"),
     mpIndicator: document.getElementById("mp-indicator"),
+    cmdUp: document.getElementById("cmd-up"),
+    cmdDown: document.getElementById("cmd-down"),
     cmdLeft: document.getElementById("cmd-left"),
     cmdRight: document.getElementById("cmd-right"),
     cmdAttack: document.getElementById("cmd-attack"),
@@ -1182,6 +1387,7 @@
     statTotalClears: document.getElementById("stat-total-clears"),
     statTotalRuns: document.getElementById("stat-total-runs"),
     statLastOutcome: document.getElementById("stat-last-outcome"),
+    achievementStrip: document.getElementById("achievement-strip"),
     btnToggleHistory: document.getElementById("btn-toggle-history"),
     btnResetStorage: document.getElementById("btn-reset-storage"),
     historyDrawer: document.getElementById("history-drawer"),
@@ -1190,6 +1396,38 @@
   };
 
   const battleCtx = dom.battleCanvas.getContext("2d");
+
+  function drawPixelSpriteWithStride(ctx, spriteId, originX, originY, pixelSize, flipX, flashWhite, stridePx) {
+    const grid = PIXEL_GRIDS[spriteId];
+    const palette = PIXEL_PALETTES[spriteId];
+    if (!grid || !palette) return;
+    for (let r = 0; r < grid.length; r += 1) {
+      const row = grid[r];
+      for (let c = 0; c < row.length; c += 1) {
+        const key = row[c];
+        if (key === ".") continue;
+        const color = flashWhite ? "#ffffff" : palette[key];
+        if (!color) continue;
+        const drawCol = flipX ? row.length - 1 - c : c;
+        let rowOffsetX = 0;
+        let rowOffsetY = 0;
+        if (stridePx !== 0 && r >= 13) {
+          const isLeftHalf = drawCol < 8;
+          rowOffsetX = isLeftHalf ? stridePx : -stridePx;
+          if (r >= 14) {
+            rowOffsetY = isLeftHalf ? (stridePx > 0 ? -1.5 : 0) : stridePx > 0 ? 0 : -1.5;
+          }
+        }
+        ctx.fillStyle = color;
+        ctx.fillRect(
+          Math.round(originX + drawCol * pixelSize + rowOffsetX),
+          Math.round(originY + r * pixelSize + rowOffsetY),
+          Math.ceil(pixelSize),
+          Math.ceil(pixelSize)
+        );
+      }
+    }
+  }
 
   function drawPixelSprite(ctx, spriteId, originX, originY, pixelSize, flipX = false, flashWhite = false) {
     drawPixelSpriteWithStride(ctx, spriteId, originX, originY, pixelSize, flipX, flashWhite, 0);
@@ -1215,20 +1453,30 @@
 
       const portrait = document.createElement("canvas");
       portrait.className = "hero-portrait";
-      portrait.width = 36;
-      portrait.height = 36;
+      portrait.width = 34;
+      portrait.height = 34;
       portrait.setAttribute("aria-hidden", "true");
       const pCtx = portrait.getContext("2d");
       pCtx.fillStyle = "#f8fafc";
-      pCtx.fillRect(0, 0, 36, 36);
-      drawPixelSprite(pCtx, hero.id, 2, 2, 2, false);
+      pCtx.fillRect(0, 0, 34, 34);
+      drawPixelSprite(pCtx, hero.id, 1, 1, 2, false);
 
       const meta = document.createElement("span");
       meta.className = "hero-meta";
 
+      const nameRow = document.createElement("span");
+      nameRow.className = "hero-name-row";
+
       const nameEl = document.createElement("strong");
       nameEl.className = "hero-name";
       nameEl.textContent = hero.name;
+      nameRow.appendChild(nameEl);
+
+      const clearTag = document.createElement("span");
+      clearTag.className = "clear-badge";
+      clearTag.textContent = "★ 정복";
+      clearTag.hidden = !persisted.clearedHeroes.includes(hero.id);
+      nameRow.appendChild(clearTag);
 
       const roleEl = document.createElement("span");
       roleEl.className = "hero-role";
@@ -1238,7 +1486,7 @@
       traitEl.className = "hero-trait";
       traitEl.textContent = hero.traitText;
 
-      meta.appendChild(nameEl);
+      meta.appendChild(nameRow);
       meta.appendChild(roleEl);
       meta.appendChild(traitEl);
 
@@ -1250,9 +1498,7 @@
   }
 
   function selectHero(heroId) {
-    if (!isValidHeroId(heroId)) {
-      return;
-    }
+    if (!isValidHeroId(heroId)) return;
     persisted.selectedHeroId = heroId;
     savePersistedData(persisted);
     renderHeaderMascot();
@@ -1260,7 +1506,7 @@
     if (match.phase === "READY") {
       match = createFreshMatchState("READY");
       clearVisualEffectsImmediately();
-      match.lastLog = `[${getSelectedHero().name}] 선택 완료! ←·→ 이동 또는 Z/X/C/V로 바로 출격하세요.`;
+      match.lastLog = `[${getSelectedHero().name}] 선택 완료! ↑↓←→ 이동 또는 Z/X/C/V로 바로 출격하세요.`;
     } else {
       match.lastLog = `다음 새 판부터 [${getSelectedHero().name}] 영웅으로 출전합니다. (즉시 적용: R)`;
     }
@@ -1268,43 +1514,47 @@
   }
 
   /* =========================================================================
-   * 9. 횡스크롤 턴제 핵심 전투 엔진 (이동 · 교차대시 · 넉백 · 벽충돌 · 위험타일 회피)
+   * 9. 2D 5×12 턴제 전투 엔진 · 유물 3택 1 · 다중 적 · 충돌 · 보스 2페이즈
    * ========================================================================= */
-  function getCurrentWave() {
-    return WAVES[match.waveIndex] || WAVES[0];
-  }
-
-  function getCurrentPattern() {
-    const wave = getCurrentWave();
-    if (match.enemyStunned) {
-      return {
-        type: "stunned",
-        label: "기절! (이번 턴 행동 불능)",
-        range: 0,
-        baseDmg: 0
-      };
-    }
-    return wave.patterns[match.enemyPatternIndex % wave.patterns.length];
+  function getCurrentStage() {
+    return STAGES[match.stageIndex] || STAGES[0];
   }
 
   function getScaledPatternDmg(pattern) {
-    if (!pattern || !pattern.baseDmg) {
-      return 0;
-    }
+    if (!pattern || !pattern.baseDmg) return 0;
     return Math.round(pattern.baseDmg * GAME_CONFIG.enemyAtkMultiplier);
   }
 
-  function refreshEnemyTelegraph() {
-    const wave = getCurrentWave();
-    const pattern = getCurrentPattern();
-    match.enemyFacing = match.heroTile >= match.enemyTile ? 1 : -1;
-    match.dangerTiles = computeEnemyDangerTiles(
-      match.enemyTile,
-      match.heroTile,
-      wave,
-      pattern,
-      match.enemyStunned
-    );
+  function getEnemyAt(r, c, excludeUid = null) {
+    return match.enemies.find((e) => e.hp > 0 && e.uid !== excludeUid && e.r === r && e.c === c) || null;
+  }
+
+  function findPrimaryTarget(preferLine = false) {
+    const alive = getAliveEnemies();
+    if (!alive.length) return null;
+    const sorted = [...alive].sort((a, b) => {
+      if (preferLine) {
+        const aAligned = a.r === match.heroR || a.c === match.heroC ? 0 : 1;
+        const bAligned = b.r === match.heroR || b.c === match.heroC ? 0 : 1;
+        if (aAligned !== bAligned) return aAligned - bAligned;
+      }
+      return manhattanDist(match.heroR, match.heroC, a.r, a.c) - manhattanDist(match.heroR, match.heroC, b.r, b.c);
+    });
+    return sorted[0];
+  }
+
+  function refreshAllEnemyTelegraphs() {
+    getAliveEnemies().forEach((e) => {
+      e.facing = match.heroC >= e.c ? 1 : -1;
+      e.dangerCells = computeEnemyDangerCells(e, match.heroR, match.heroC);
+    });
+  }
+
+  function unlockAchievement(id) {
+    if (!isValidAchievementId(id)) return;
+    if (!persisted.achievements.includes(id)) {
+      persisted.achievements.push(id);
+    }
   }
 
   function startNewGame() {
@@ -1313,28 +1563,93 @@
     syncAllUI();
   }
 
-  function finishMatch(outcome, reason) {
-    if (match.phase === "VICTORY" || match.phase === "DEFEAT") {
-      return;
+  function generateRelicChoices() {
+    const available = RELIC_POOL.filter((r) => !hasRelic(r.id));
+    const pool = available.length >= 3 ? available : RELIC_POOL;
+    const picked = [];
+    for (let i = 0; i < 3; i += 1) {
+      const idx = (match.stageIndex * 3 + match.turn + i) % pool.length;
+      const cand = pool[idx];
+      if (!picked.some((p) => p.id === cand.id)) {
+        picked.push(cand);
+      } else {
+        const fallback = pool.find((x) => !picked.some((p) => p.id === x.id)) || cand;
+        picked.push(fallback);
+      }
     }
+    return picked;
+  }
+
+  function chooseRelic(index) {
+    if (match.phase !== "REWARD" || !match.rewardChoices[index]) {
+      return false;
+    }
+    const relic = match.rewardChoices[index];
+    if (!hasRelic(relic.id)) {
+      match.relics.push(relic);
+    }
+    if (relic.id === "vitalHeart") {
+      match.heroMaxHp += 24;
+      match.heroHp = Math.min(match.heroMaxHp, match.heroHp + 24);
+    }
+
+    const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
+    const stageHeal = Math.min(match.heroMaxHp - match.heroHp, GAME_CONFIG.stageClearHeal);
+    match.heroHp += stageHeal;
+
+    match.stageIndex += 1;
+    const nextStage = getCurrentStage();
+    match.heroR = 2;
+    match.heroC = 1;
+    match.heroFacing = 1;
+    match.backstabReady = false;
+    match.specialTiles = nextStage.specialTiles.map((t) => ({ ...t }));
+    match.enemies = spawnStageEnemies(nextStage, match.heroR, match.heroC);
+    match.rewardChoices = [];
+    match.phase = "PLAYING";
+    match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
+    flushVisualTimeline();
+
+    SoundEngine.triggerEventSound("relic");
+    const hpPos = getCellCenter(match.heroR, match.heroC);
+    spawnShockwave(hpPos.x, hpPos.y, "#facc15", 52);
+    spawnFloatingText(`유물: ${relic.name}!`, hpPos.x, hpPos.y - 24, "#facc15", true);
+    match.lastLog = `유물 [${relic.name}] 획득(+${stageHeal} HP)! Stage ${nextStage.stageNumber} [${nextStage.name}] 돌입!`;
+    syncAllUI();
+    return true;
+  }
+
+  function finishMatch(outcome, reason) {
+    if (match.phase === "VICTORY" || match.phase === "DEFEAT") return;
 
     match.phase = outcome === "VICTORY" ? "VICTORY" : "DEFEAT";
     match.endReason = reason;
 
+    const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
+
     if (outcome === "VICTORY") {
       const hpBonus = match.heroHp * 4;
-      const speedBonus = Math.max(0, Math.round((90000 - match.elapsedMs) / 250));
-      match.score += 360 + hpBonus + speedBonus;
-      match.lastLog = `승리! 3웨이브 보스 [심연의 암흑룡] 격파! 최종 점수 ${match.score}점`;
+      const relicBonus = match.relics.length * 120;
+      const speedBonus = Math.max(0, Math.round((180000 - match.elapsedMs) / 250));
+      match.score += 500 + hpBonus + relicBonus + speedBonus;
+      match.lastLog = `대승리! 5스테이지 [심연의 암흑룡] 격파 완료! 최종 점수 ${match.score}점`;
       SoundEngine.triggerEventSound("victory");
-      spawnShockwave(getTileCenterX(match.heroTile), 146, "#facc15", 92);
-      spawnFloatingText("VICTORY!", 390, 96, "#facc15", true);
+      const hpPos = getCellCenter(match.heroR, match.heroC);
+      spawnShockwave(hpPos.x, hpPos.y, "#facc15", 90);
+      spawnFloatingText("VICTORY!", 390, 120, "#facc15", true);
+
+      if (!persisted.clearedHeroes.includes(hero.id)) {
+        persisted.clearedHeroes.push(hero.id);
+      }
+      unlockAchievement("bossPhase2Clear");
+      if (persisted.clearedHeroes.length >= HEROES.length) {
+        unlockAchievement("allHeroesCleared");
+      }
     } else {
       match.lastLog = `패배 (${reason}) — 새 판 다시 시작하기(Enter 또는 R)로 재도전하세요.`;
       SoundEngine.triggerEventSound("defeat");
     }
 
-    const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
     persisted.totalRuns += 1;
     if (outcome === "VICTORY") {
       persisted.totalClears += 1;
@@ -1353,7 +1668,7 @@
       outcome: korOutcome,
       score: Math.round(match.score),
       elapsedSec: Number((match.elapsedMs / 1000).toFixed(1)),
-      waveReached: match.waveIndex + 1,
+      stageReached: match.stageIndex + 1,
       turns: match.turn,
       reason
     };
@@ -1366,84 +1681,145 @@
     if (savePersistedData(persisted)) {
       storageStatus = {
         code: "ok",
-        message: "최고 점수·누적 전적·플레이 기록이 안전하게 저장되었습니다."
+        message: "최고 점수·영웅 정복·업적·플레이 기록이 안전하게 저장되었습니다."
       };
     }
 
+    buildHeroRosterCards();
     syncAllUI();
   }
 
-  function applyKnockbackToEnemy(pushDir, steps, turnNotes) {
-    if (steps <= 0 || match.enemyHp <= 0) {
-      return { moved: false, hitWall: false, wallDmg: 0 };
+  function applyKnockback2D(enemy, dr, dc, steps, turnNotes) {
+    if (!enemy || enemy.hp <= 0 || steps <= 0) {
+      return { moved: false, hitWall: false, wallDmg: 0, collidedEnemy: null, collideDmg: 0, hitSpike: false };
     }
-    const startTile = match.enemyTile;
+    const startR = enemy.r;
+    const startC = enemy.c;
+    const mult = hasRelic("shatterRune") ? 2 : 1;
     let hitWall = false;
+    let collidedEnemy = null;
+    let hitSpike = false;
+
     for (let s = 0; s < steps; s += 1) {
-      const nextTile = match.enemyTile + pushDir;
-      if (nextTile < 0 || nextTile >= GAME_CONFIG.tileCount) {
+      const nr = enemy.r + dr;
+      const nc = enemy.c + dc;
+      if (nr < 0 || nr >= GAME_CONFIG.gridRows || nc < 0 || nc >= GAME_CONFIG.gridCols) {
         hitWall = true;
         break;
       }
-      if (nextTile === match.heroTile) {
-        const skipTile = nextTile + pushDir;
-        if (skipTile < 0 || skipTile >= GAME_CONFIG.tileCount) {
+      const blocker = getEnemyAt(nr, nc, enemy.uid);
+      if (blocker) {
+        collidedEnemy = blocker;
+        break;
+      }
+      if (nr === match.heroR && nc === match.heroC) {
+        const skipR = nr + dr;
+        const skipC = nc + dc;
+        if (skipR < 0 || skipR >= GAME_CONFIG.gridRows || skipC < 0 || skipC >= GAME_CONFIG.gridCols) {
           hitWall = true;
           break;
         }
-        match.enemyTile = skipTile;
+        const skipBlocker = getEnemyAt(skipR, skipC, enemy.uid);
+        if (skipBlocker) {
+          collidedEnemy = skipBlocker;
+          break;
+        }
+        enemy.r = skipR;
+        enemy.c = skipC;
       } else {
-        match.enemyTile = nextTile;
+        enemy.r = nr;
+        enemy.c = nc;
+      }
+
+      const tile = getSpecialTileAt(enemy.r, enemy.c);
+      if (tile && tile.type === "spike") {
+        hitSpike = true;
+        enemy.hp = Math.max(0, enemy.hp - GAME_CONFIG.spikeTrapDmg);
+        match.score += 35;
+        turnNotes.push(`가시 함정 발동(+${GAME_CONFIG.spikeTrapDmg} 피해)`);
       }
     }
 
     let wallDmg = 0;
-    if (hitWall) {
-      wallDmg = GAME_CONFIG.wallSlamBonusDmg;
-      match.enemyHp = Math.max(0, match.enemyHp - wallDmg);
-      match.enemyStunned = true;
+    if (hitWall && enemy.hp > 0) {
+      wallDmg = GAME_CONFIG.wallSlamBonusDmg * mult;
+      enemy.hp = Math.max(0, enemy.hp - wallDmg);
+      enemy.stunned = true;
       match.score += wallDmg * 5;
-      turnNotes.push(`벽 충돌! +${wallDmg} 추가 피해 & 기절`);
+      turnNotes.push(`벽 충돌! +${wallDmg} 피해 & 기절`);
+      if (enemy.hp <= 0) unlockAchievement("wallOrCollideKill");
     }
+
+    let collideDmg = 0;
+    if (collidedEnemy) {
+      collideDmg = GAME_CONFIG.enemyCollideBonusDmg * mult;
+      enemy.hp = Math.max(0, enemy.hp - collideDmg);
+      enemy.stunned = true;
+      collidedEnemy.hp = Math.max(0, collidedEnemy.hp - collideDmg);
+      collidedEnemy.stunned = true;
+      match.score += collideDmg * 6;
+      turnNotes.push(`적 충돌! [${enemy.name}]↔[${collidedEnemy.name}] +${collideDmg} 연쇄 피해 & 동시 기절`);
+      if (enemy.hp <= 0 || collidedEnemy.hp <= 0) unlockAchievement("wallOrCollideKill");
+    }
+
     return {
-      moved: match.enemyTile !== startTile,
+      moved: enemy.r !== startR || enemy.c !== startC,
       hitWall,
-      wallDmg
+      wallDmg,
+      collidedEnemy,
+      collideDmg,
+      hitSpike
     };
   }
 
-  function checkWaveAdvanceOrVictory(hero, turnNotes) {
-    if (match.enemyHp > 0) {
-      return { ended: false, waveAdvanced: false };
+  function checkBossPhase2Trigger(turnNotes) {
+    let triggered = null;
+    getAliveEnemies().forEach((e) => {
+      if (e.id === "bossDragon" && !e.phase2 && e.hp <= e.maxHp * 0.5) {
+        e.phase2 = true;
+        e.patternIndex = 0;
+        e.stunned = false;
+        triggered = e;
+        turnNotes.push("★ 심연의 암흑룡 2페이즈 광폭화 각성! ★");
+      }
+    });
+    return triggered;
+  }
+
+  function checkStageClearOrVictory(turnNotes) {
+    if (getAliveEnemies().length > 0) {
+      return { ended: false, stageCleared: false };
     }
 
-    const clearedWave = getCurrentWave();
-    match.score += 180 * clearedWave.waveNumber;
+    const clearedStage = getCurrentStage();
+    match.score += 200 * clearedStage.stageNumber;
 
-    if (match.waveIndex >= WAVES.length - 1) {
-      match.enemyHp = 0;
-      finishMatch("VICTORY", `Wave 3 보스 격파 (남은 체력 ${match.heroHp})`);
-      return { ended: true, waveAdvanced: false };
+    if (match.stageIndex >= STAGES.length - 1) {
+      finishMatch("VICTORY", `Stage 5 심연의 암흑룡 격파 (남은 체력 ${match.heroHp})`);
+      return { ended: true, stageCleared: false };
     }
 
-    match.waveIndex += 1;
-    const nextWave = getCurrentWave();
-    match.enemyHp = nextWave.maxHp;
-    match.enemyMaxHp = nextWave.maxHp;
-    match.enemyPatternIndex = 0;
-    match.enemyStunned = false;
-    match.backstabReady = false;
-    match.enemyTile = match.heroTile <= 3 ? GAME_CONFIG.tileCount - 1 : 0;
-    match.enemyFacing = match.heroTile >= match.enemyTile ? 1 : -1;
+    // 스테이지 1~4 클리어 시 3택 1 유물 보상 화면 진입
+    match.phase = "REWARD";
+    match.rewardChoices = generateRelicChoices();
+    match.lastLog = `Stage ${clearedStage.stageNumber} [${clearedStage.name}] 돌파! 유물 3개 중 1개를 선택하세요 (1·2·3 또는 클릭).`;
+    SoundEngine.triggerEventSound("relic");
+    syncAllUI();
+    return { ended: false, stageCleared: true };
+  }
 
-    const healed = Math.min(hero.maxHp - match.heroHp, GAME_CONFIG.waveClearHeal);
-    match.heroHp += healed;
-    turnNotes.push(`Wave ${clearedWave.waveNumber} 돌파(+${healed} HP)! [${nextWave.name}] 등장!`);
-    return { ended: false, waveAdvanced: true };
+  function getCardinalStepToward(fromR, fromC, toR, toC) {
+    const drDiff = toR - fromR;
+    const dcDiff = toC - fromC;
+    if (drDiff === 0 && dcDiff === 0) return { dr: 0, dc: 1 };
+    if (Math.abs(dcDiff) >= Math.abs(drDiff)) {
+      return { dr: 0, dc: dcDiff > 0 ? 1 : -1 };
+    }
+    return { dr: drDiff > 0 ? 1 : -1, dc: 0 };
   }
 
   function executePlayerAction(actionType) {
-    if (match.phase === "PAUSED" || match.phase === "VICTORY" || match.phase === "DEFEAT") {
+    if (match.phase === "PAUSED" || match.phase === "REWARD" || match.phase === "VICTORY" || match.phase === "DEFEAT") {
       return false;
     }
 
@@ -1451,229 +1827,251 @@
       match = createFreshMatchState("PLAYING");
       clearVisualEffectsImmediately();
     } else {
-      // 이전 턴의 미완료 중간 애니메이션·표시 HP를 즉시 정산해 연속 입력 1:1 정합성 보장 (T02-C12)
       flushVisualTimeline();
     }
 
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
-    const wave = getCurrentWave();
-    const pattern = getCurrentPattern();
-    const currentDangerSnapshot = [...match.dangerTiles];
-    const heroStartTile = match.heroTile;
-    const enemyStartTile = match.enemyTile;
-    const preEnemyHp = match.enemyHp;
-    const preHeroHp = match.heroHp;
+    const stage = getCurrentStage();
+    const dangerBeforeTurn = getAllDangerSet();
+    const heroStartR = match.heroR;
+    const heroStartC = match.heroC;
 
     // 핵심 조작 1회 = 행동 반영 횟수 정확히 +1 (T02-C06, C12)
     match.actionCount += 1;
     match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
 
     let playerGuarding = false;
-    let brokeCharge = false;
     let dodgedByUlt = false;
-    let beat1WaveAdvanced = false;
-    let beat1Ended = false;
+    const brokeEnemyUids = new Set();
     const turnNotes = [];
 
-    const dirToEnemy = match.enemyTile >= match.heroTile ? 1 : -1;
-    const dist = Math.abs(match.enemyTile - match.heroTile);
+    const heroTileBefore = getSpecialTileAt(match.heroR, match.heroC);
+    const powerMult = heroTileBefore && heroTileBefore.type === "power" ? 1 + GAME_CONFIG.powerTileBonus : 1;
 
-    if (actionType === "moveLeft" || actionType === "moveRight") {
-      const moveDir = actionType === "moveRight" ? 1 : -1;
-      match.heroFacing = moveDir;
-      const targetTile = match.heroTile + moveDir;
+    if (actionType === "moveUp" || actionType === "moveDown" || actionType === "moveLeft" || actionType === "moveRight") {
+      const dr = actionType === "moveUp" ? -1 : actionType === "moveDown" ? 1 : 0;
+      const dc = actionType === "moveLeft" ? -1 : actionType === "moveRight" ? 1 : 0;
+      if (dc !== 0) match.heroFacing = dc;
+
+      const tr = match.heroR + dr;
+      const tc = match.heroC + dc;
       match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
       match.score += 10;
 
-      if (targetTile === match.enemyTile) {
-        const crossTile = match.enemyTile + moveDir;
-        if (crossTile >= 0 && crossTile < GAME_CONFIG.tileCount) {
-          match.heroTile = crossTile;
-          match.heroFacing = -moveDir;
-          match.backstabReady = true;
-          turnNotes.push(`교차 대시! 적 등 뒤(${crossTile + 1}번 칸) 착지 · 급습 준비`);
+      const blocker = tr >= 0 && tr < GAME_CONFIG.gridRows && tc >= 0 && tc < GAME_CONFIG.gridCols ? getEnemyAt(tr, tc) : null;
+      const fromPos = getCellCenter(heroStartR, heroStartC);
 
-          const fromX = getTileCenterX(heroStartTile);
-          const toX = getTileCenterX(crossTile);
-          setHeroPose("dash", 260, { fromX, toX, dir: moveDir, jumpHeight: 36 });
+      if (blocker) {
+        const cr = blocker.r + dr;
+        const cc = blocker.c + dc;
+        const canCross =
+          cr >= 0 &&
+          cr < GAME_CONFIG.gridRows &&
+          cc >= 0 &&
+          cc < GAME_CONFIG.gridCols &&
+          !getEnemyAt(cr, cc);
+        if (canCross) {
+          match.heroR = cr;
+          match.heroC = cc;
+          if (dc !== 0) match.heroFacing = -dc;
+          match.backstabReady = true;
+          const toPos = getCellCenter(cr, cc);
+          turnNotes.push(`교차 대시! (${cr + 1}행 ${cc + 1}열) · 급습 준비`);
+          setHeroPose("dash", 240, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 32 });
           SoundEngine.triggerEventSound("dash");
           [35, 95, 155].forEach((ms, idx) => {
             scheduleVisual(ms, () => {
               const p = (idx + 1) / 4;
-              const midX = fromX + (toX - fromX) * p - 36;
-              const midY = 122 - Math.sin(p * Math.PI) * 36;
-              spawnAfterimage(hero.id, midX, midY, moveDir, hero.slashColor);
+              spawnAfterimage(hero.id, fromPos.x + (toPos.x - fromPos.x) * p - 24, fromPos.y + (toPos.y - fromPos.y) * p - Math.sin(p * Math.PI) * 32 - 44, match.heroFacing);
             });
           });
-          scheduleVisual(220, () => {
-            spawnSparks(toX, 176, -moveDir, 9, hero.slashColor, 0.95);
-            spawnFloatingText("교차 대시!", toX, 102, "#38bdf8", false);
+          scheduleVisual(200, () => {
+            spawnSparks(toPos.x, toPos.y, -match.heroFacing, 8, hero.slashColor, 0.9);
+            spawnFloatingText("교차 대시!", toPos.x, toPos.y - 36, "#38bdf8", false);
           });
         } else {
-          turnNotes.push(`벽 끝 압박 스텝 (마나 +1)`);
-          const hx = getTileCenterX(heroStartTile);
-          setHeroPose("move", 190, { fromX: hx, toX: hx, dir: moveDir, jumpHeight: 11 });
+          turnNotes.push(`적 앞 압박 스텝 (MP +1)`);
+          setHeroPose("move", 180, { fromX: fromPos.x, fromY: fromPos.y, toX: fromPos.x, toY: fromPos.y, dir: match.heroFacing, jumpHeight: 10 });
           SoundEngine.triggerEventSound("step");
-          scheduleVisual(160, () => spawnSparks(hx, 178, -moveDir, 5, "#cbd5e1", 0.7));
         }
-      } else if (targetTile >= 0 && targetTile < GAME_CONFIG.tileCount) {
-        match.heroTile = targetTile;
-        turnNotes.push(`${moveDir > 0 ? "우측" : "좌측"} 이동(${targetTile + 1}번 칸 · MP +1)`);
-        const fromX = getTileCenterX(heroStartTile);
-        const toX = getTileCenterX(targetTile);
-        setHeroPose("move", 220, { fromX, toX, dir: moveDir, jumpHeight: 18 });
+      } else if (tr >= 0 && tr < GAME_CONFIG.gridRows && tc >= 0 && tc < GAME_CONFIG.gridCols) {
+        match.heroR = tr;
+        match.heroC = tc;
+        const toPos = getCellCenter(tr, tc);
+        const dirLabel = dr < 0 ? "상" : dr > 0 ? "하" : dc < 0 ? "좌" : "우";
+        turnNotes.push(`${dirLabel} 이동(${tr + 1}행 ${tc + 1}열 · MP +1)`);
+        setHeroPose("move", 200, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 15 });
         SoundEngine.triggerEventSound("step");
-        scheduleVisual(60, () => spawnAfterimage(hero.id, fromX - 36, 122, moveDir, "#93c5fd"));
-        scheduleVisual(190, () => spawnSparks(toX, 180, -moveDir, 6, "#cbd5e1", 0.7));
+        scheduleVisual(55, () => spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, match.heroFacing));
+        scheduleVisual(170, () => spawnSparks(toPos.x, toPos.y + 8, -match.heroFacing, 5, "#cbd5e1", 0.65));
       } else {
-        turnNotes.push(`벽 끝 기세 정돈(${match.heroTile + 1}번 칸 · MP +1)`);
-        const hx = getTileCenterX(heroStartTile);
-        setHeroPose("move", 180, { fromX: hx, toX: hx, dir: moveDir, jumpHeight: 10 });
+        turnNotes.push(`벽 끝 기세 정돈 (MP +1)`);
+        setHeroPose("move", 170, { fromX: fromPos.x, fromY: fromPos.y, toX: fromPos.x, toY: fromPos.y, dir: match.heroFacing, jumpHeight: 9 });
         SoundEngine.triggerEventSound("step");
-        scheduleVisual(150, () => spawnSparks(hx, 178, -moveDir, 5, "#cbd5e1", 0.65));
       }
     } else if (actionType === "attack") {
-      match.heroFacing = dirToEnemy;
-
-      if (dist > 1) {
-        const dashTile = match.heroTile + dirToEnemy;
-        if (dashTile !== match.enemyTile && dashTile >= 0 && dashTile < GAME_CONFIG.tileCount) {
-          match.heroTile = dashTile;
-        }
-      }
-
-      const newDist = Math.abs(match.enemyTile - match.heroTile);
-      let dmg = hero.attackDmg;
-      if (newDist > 1) {
-        dmg = Math.max(8, Math.round(dmg * 0.85));
-      }
-
-      const isBackstab = match.backstabReady;
-      if (isBackstab) {
-        dmg = Math.round(dmg * (1 + GAME_CONFIG.backstabBonusRatio));
-        match.backstabReady = false;
-      }
-
-      if (pattern.type === "guard") {
-        dmg = Math.max(5, Math.round(dmg * hero.armorPierceRatio));
-        turnNotes.push(`검기 관통(${dmg} 피해)`);
-      } else if (pattern.type === "charge") {
-        dmg += hero.breakBonusDmg;
-        brokeCharge = true;
-        turnNotes.push(`차징 파쇄 검기! ${dmg} 피해 & 기절`);
-      } else {
-        turnNotes.push(`${isBackstab ? "등 뒤 급습! " : ""}검기 공격(${dmg} 피해)`);
-      }
-
-      match.enemyHp = Math.max(0, match.enemyHp - dmg);
-      const hpAfterBeat1 = match.enemyHp;
-      match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
-      match.score += dmg * 3 + (isBackstab ? 25 : 0);
-
-      const fromX = getTileCenterX(heroStartTile);
-      const toX = getTileCenterX(match.heroTile);
-      const ex = getTileCenterX(enemyStartTile);
-      setHeroPose("attack", 300, { fromX, toX, dir: dirToEnemy, jumpHeight: heroStartTile !== match.heroTile ? 14 : 0, weaponType: hero.id });
-      if (heroStartTile !== match.heroTile) {
-        scheduleVisual(50, () => spawnAfterimage(hero.id, fromX - 36, 122, dirToEnemy, hero.slashColor));
-      }
-      scheduleVisual(120, () => {
-        visual.displayEnemyHp = hpAfterBeat1;
-        visual.enemyHitFlashMs = 150;
-        visual.shakeMs = 130;
-        visual.shakeAmp = isBackstab ? 4.5 : 2.8;
-        if (newDist > 1) {
-          spawnProjectile(toX, ex, 152, hero.slashColor, 14);
-        }
-        spawnSlashArc(ex - dirToEnemy * 8, 150, dirToEnemy, hero.slashColor, 46);
-        spawnSlashArc(ex - dirToEnemy * 14, 150, dirToEnemy, "#ffffff", 34);
-        spawnSparks(ex, 148, dirToEnemy, isBackstab ? 14 : 10, "#facc15", 1.15);
-        spawnFloatingText(isBackstab ? `급습 -${dmg}!` : `-${dmg}`, ex, 102, isBackstab ? "#facc15" : "#ffffff", isBackstab);
-        setEnemyPose("hurt", 200, { fromX: ex, toX: ex, dir: dirToEnemy, weaponType: wave.id });
-        SoundEngine.triggerEventSound("slash");
-      });
-    } else if (actionType === "skill") {
-      match.heroFacing = dirToEnemy;
-      if (match.heroMp >= GAME_CONFIG.skillCost) {
-        match.heroMp -= GAME_CONFIG.skillCost;
-        let dmg = hero.skillDmg;
-        if (match.backstabReady) {
-          dmg = Math.round(dmg * (1 + GAME_CONFIG.backstabBonusRatio));
-          match.backstabReady = false;
-        }
-        if (pattern.type === "charge") {
-          dmg += hero.breakBonusDmg;
-          brokeCharge = true;
-        }
-
-        match.enemyHp = Math.max(0, match.enemyHp - dmg);
-        const hpAfterSkillHit = match.enemyHp;
-        match.score += dmg * 3 + 20;
-
-        let healMsg = "";
-        if (hero.skillHeal > 0) {
-          const healed = Math.min(hero.maxHp - match.heroHp, hero.skillHeal);
-          match.heroHp += healed;
-          if (healed > 0) healMsg = ` · +${healed} HP`;
-        }
-
-        if (hero.id === "cat") {
-          const behindEnemy = match.enemyTile + dirToEnemy;
-          if (behindEnemy >= 0 && behindEnemy < GAME_CONFIG.tileCount) {
-            match.heroTile = behindEnemy;
-            match.heroFacing = -dirToEnemy;
+      const target = findPrimaryTarget(false);
+      if (target) {
+        const step = getCardinalStepToward(match.heroR, match.heroC, target.r, target.c);
+        match.heroFacing = target.c >= match.heroC ? 1 : -1;
+        const dist = manhattanDist(match.heroR, match.heroC, target.r, target.c);
+        if (dist > 1) {
+          const drTile = match.heroR + step.dr;
+          const dcTile = match.heroC + step.dc;
+          if (!getEnemyAt(drTile, dcTile)) {
+            match.heroR = drTile;
+            match.heroC = dcTile;
           }
         }
 
-        turnNotes.push(`[${hero.skillName}] ${dmg} 관통 피해 + 넉백${healMsg}`);
-        const kb = applyKnockbackToEnemy(dirToEnemy, 1, turnNotes);
-        const hpAfterWallSlam = match.enemyHp;
+        const newDist = manhattanDist(match.heroR, match.heroC, target.r, target.c);
+        const targetPat = getEnemyPatternObj(target);
+        let dmg = hero.attackDmg + (hasRelic("flameBlade") ? 6 : 0);
+        if (newDist > 1) dmg = Math.max(9, Math.round(dmg * 0.85));
+        dmg = Math.round(dmg * powerMult);
 
-        const fromX = getTileCenterX(heroStartTile);
-        const toX = getTileCenterX(match.heroTile);
-        const preEx = getTileCenterX(enemyStartTile);
-        const postEx = getTileCenterX(match.enemyTile);
+        const isBackstab = match.backstabReady;
+        if (isBackstab) {
+          const bonus = hasRelic("shadowCloak") ? 0.6 : GAME_CONFIG.backstabBonusRatio;
+          dmg = Math.round(dmg * (1 + bonus));
+          match.backstabReady = false;
+        }
 
-        setHeroPose("skill", 340, {
-          fromX,
-          toX,
-          dir: dirToEnemy,
-          jumpHeight: hero.id === "cat" ? 28 : 10,
-          weaponType: hero.id
+        if (targetPat.type === "guard") {
+          dmg = Math.max(5, Math.round(dmg * hero.armorPierceRatio));
+          turnNotes.push(`[${target.name}] 관통 검기(${dmg})`);
+        } else if (targetPat.type === "charge") {
+          dmg += hero.breakBonusDmg;
+          brokeEnemyUids.add(target.uid);
+          turnNotes.push(`[${target.name}] 차징 파쇄! ${dmg} & 기절`);
+        } else {
+          turnNotes.push(`${isBackstab ? "등 뒤 급습! " : ""}[${target.name}] 검기(${dmg})`);
+        }
+
+        target.hp = Math.max(0, target.hp - dmg);
+        const hpAfterHit = target.hp;
+        match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1 + (hasRelic("manaCrystal") ? 1 : 0));
+        match.score += dmg * 3 + (isBackstab ? 25 : 0);
+
+        const fromPos = getCellCenter(heroStartR, heroStartC);
+        const toPos = getCellCenter(match.heroR, match.heroC);
+        const ePos = getCellCenter(target.r, target.c);
+        const atkDir = target.c >= match.heroC ? 1 : -1;
+
+        setHeroPose("attack", 280, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: atkDir, jumpHeight: heroStartR !== match.heroR || heroStartC !== match.heroC ? 14 : 0 });
+        scheduleVisual(115, () => {
+          const ev = visual.enemyVisuals.get(target.uid);
+          if (ev) {
+            ev.displayHp = hpAfterHit;
+            ev.hitFlashMs = 150;
+          }
+          visual.shakeMs = 130;
+          visual.shakeAmp = isBackstab ? 4.5 : 2.8;
+          if (newDist > 1) spawnProjectile(toPos.x, toPos.y, ePos.x, ePos.y, hero.slashColor, 11);
+          spawnSlashArc(ePos.x - atkDir * 6, ePos.y, atkDir, hero.slashColor, 34);
+          spawnSparks(ePos.x, ePos.y, atkDir, isBackstab ? 13 : 9, "#facc15", 1.1);
+          spawnFloatingText(isBackstab ? `급습 -${dmg}!` : `-${dmg}`, ePos.x, ePos.y - 34, isBackstab ? "#facc15" : "#ffffff", isBackstab);
+          setEnemyPose(target.uid, "hurt", 190, { dir: atkDir });
+          SoundEngine.triggerEventSound("slash");
         });
-        scheduleVisual(70, () => {
+      }
+    } else if (actionType === "skill") {
+      const target = findPrimaryTarget(true);
+      if (match.heroMp >= GAME_CONFIG.skillCost && target) {
+        match.heroMp -= GAME_CONFIG.skillCost;
+        const atkDir = target.c >= match.heroC ? 1 : -1;
+        match.heroFacing = atkDir;
+        const targetPat = getEnemyPatternObj(target);
+
+        let dmg = hero.skillDmg + (hasRelic("stormCore") ? 10 : 0);
+        dmg = Math.round(dmg * powerMult);
+        if (match.backstabReady) {
+          const bonus = hasRelic("shadowCloak") ? 0.6 : GAME_CONFIG.backstabBonusRatio;
+          dmg = Math.round(dmg * (1 + bonus));
+          match.backstabReady = false;
+        }
+        if (targetPat.type === "charge") {
+          dmg += hero.breakBonusDmg;
+          brokeEnemyUids.add(target.uid);
+        }
+
+        target.hp = Math.max(0, target.hp - dmg);
+        const hpAfterSkill = target.hp;
+        match.score += dmg * 3 + 22;
+
+        if (hero.skillHeal > 0) {
+          match.heroHp = Math.min(match.heroMaxHp, match.heroHp + hero.skillHeal);
+        }
+
+        const push = getCardinalStepToward(match.heroR, match.heroC, target.r, target.c);
+        const preTargetPos = getCellCenter(target.r, target.c);
+
+        if (hero.id === "cat") {
+          const br = target.r + push.dr;
+          const bc = target.c + push.dc;
+          if (br >= 0 && br < GAME_CONFIG.gridRows && bc >= 0 && bc < GAME_CONFIG.gridCols && !getEnemyAt(br, bc)) {
+            match.heroR = br;
+            match.heroC = bc;
+            match.heroFacing = -atkDir;
+          }
+        }
+
+        turnNotes.push(`[${hero.skillName}] [${target.name}] ${dmg} 피해 + 넉백`);
+        const kb = applyKnockback2D(target, push.dr, push.dc, 1, turnNotes);
+        if (hasRelic("manaCrystal")) match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
+
+        const fromPos = getCellCenter(heroStartR, heroStartC);
+        const toPos = getCellCenter(match.heroR, match.heroC);
+        const postTargetPos = getCellCenter(target.r, target.c);
+
+        setHeroPose("skill", 320, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: atkDir, jumpHeight: hero.id === "cat" ? 26 : 8 });
+        scheduleVisual(65, () => {
           if (hero.id === "cat") {
-            spawnAfterimage(hero.id, fromX - 36, 122, dirToEnemy, hero.projColor);
-            spawnAfterimage(hero.id, preEx - 36, 110, dirToEnemy, hero.projColor);
+            spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, atkDir);
           } else {
-            spawnProjectile(toX, preEx, 148, hero.projColor, 18);
+            spawnProjectile(toPos.x, toPos.y, preTargetPos.x, preTargetPos.y, hero.projColor, 14);
           }
           SoundEngine.triggerEventSound("skill");
         });
-        scheduleVisual(150, () => {
-          visual.displayEnemyHp = hpAfterSkillHit;
+        scheduleVisual(145, () => {
+          const ev = visual.enemyVisuals.get(target.uid);
+          if (ev) {
+            ev.displayHp = hpAfterSkill;
+            ev.hitFlashMs = 160;
+          }
           visual.displayHeroHp = match.heroHp;
-          visual.enemyHitFlashMs = 170;
           visual.shakeMs = 150;
           visual.shakeAmp = 3.8;
-          spawnSlashArc(preEx, 150, dirToEnemy, hero.projColor, 50);
-          spawnShockwave(preEx, 150, hero.projColor, 46);
-          spawnSparks(preEx, 146, dirToEnemy, 13, hero.projColor, 1.15);
-          spawnFloatingText(`${hero.skillName} -${dmg}`, preEx, 98, hero.projColor, true);
+          spawnSlashArc(preTargetPos.x, preTargetPos.y, atkDir, hero.projColor, 36);
+          spawnShockwave(preTargetPos.x, preTargetPos.y, hero.projColor, 36);
+          spawnSparks(preTargetPos.x, preTargetPos.y, atkDir, 12, hero.projColor, 1.15);
+          spawnFloatingText(`${hero.skillName} -${dmg}`, preTargetPos.x, preTargetPos.y - 34, hero.projColor, true);
           if (kb.moved) {
-            setEnemyPose("knockback", 210, { fromX: preEx, toX: postEx, dir: dirToEnemy, jumpHeight: 16, weaponType: wave.id });
+            setEnemyPose(target.uid, "knockback", 200, { fromX: preTargetPos.x, fromY: preTargetPos.y, toX: postTargetPos.x, toY: postTargetPos.y, dir: atkDir, jumpHeight: 14 });
           } else {
-            setEnemyPose("hurt", 210, { fromX: preEx, toX: preEx, dir: dirToEnemy, weaponType: wave.id });
+            setEnemyPose(target.uid, "hurt", 190, { dir: atkDir });
           }
         });
-        if (kb.hitWall) {
-          scheduleVisual(235, () => {
-            visual.displayEnemyHp = hpAfterWallSlam;
+        if (kb.hitWall || kb.collidedEnemy || kb.hitSpike) {
+          const targetFinalHp = target.hp;
+          const colTarget = kb.collidedEnemy;
+          const colFinalHp = colTarget ? colTarget.hp : 0;
+          scheduleVisual(230, () => {
+            const ev = visual.enemyVisuals.get(target.uid);
+            if (ev) ev.displayHp = targetFinalHp;
+            if (colTarget) {
+              const cev = visual.enemyVisuals.get(colTarget.uid);
+              if (cev) {
+                cev.displayHp = colFinalHp;
+                cev.hitFlashMs = 150;
+              }
+            }
             visual.shakeMs = 200;
             visual.shakeAmp = 5.5;
-            spawnShockwave(postEx, 150, "#f43f5e", 56);
-            spawnSparks(postEx, 148, -dirToEnemy, 14, "#facc15", 1.25);
-            spawnFloatingText(`벽 충돌 -${kb.wallDmg}!`, postEx, 86, "#f43f5e", true);
+            spawnShockwave(postTargetPos.x, postTargetPos.y, "#f43f5e", 46);
+            spawnSparks(postTargetPos.x, postTargetPos.y, -atkDir, 14, "#facc15", 1.25);
+            const popupMsg = kb.collidedEnemy ? `적 충돌 -${kb.collideDmg}!` : kb.hitWall ? `벽 충돌 -${kb.wallDmg}!` : `함정 -${GAME_CONFIG.spikeTrapDmg}!`;
+            spawnFloatingText(popupMsg, postTargetPos.x, postTargetPos.y - 42, "#f43f5e", true);
             SoundEngine.triggerEventSound("wallSlam");
           });
         }
@@ -1682,403 +2080,383 @@
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 2);
         const gained = match.heroMp - prevMp;
         match.score += 12;
-        const hx = getTileCenterX(match.heroTile);
-        setHeroPose("guard", 250, { fromX: hx, toX: hx, dir: dirToEnemy, weaponType: hero.id });
-        scheduleVisual(80, () => {
-          spawnShockwave(hx, 154, "#38bdf8", 40);
-          spawnFloatingText(`마나 충전 +${gained}`, hx, 106, "#38bdf8", false);
+        const hpPos = getCellCenter(match.heroR, match.heroC);
+        setHeroPose("guard", 230, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: match.heroFacing });
+        scheduleVisual(75, () => {
+          spawnShockwave(hpPos.x, hpPos.y, "#38bdf8", 34);
+          spawnFloatingText(`마나 충전 +${gained}`, hpPos.x, hpPos.y - 32, "#38bdf8", false);
           SoundEngine.triggerEventSound("focus");
         });
-        turnNotes.push(`마나 충전(+${gained} MP → 스킬 준비 완료)`);
+        turnNotes.push(`마나 충전(+${gained} MP)`);
       }
     } else if (actionType === "guard") {
       playerGuarding = true;
-      match.heroFacing = dirToEnemy;
       const prevMp = match.heroMp;
       match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 2);
       const gained = match.heroMp - prevMp;
-      const healed = Math.min(hero.maxHp - match.heroHp, hero.focusHeal);
+      const healed = Math.min(match.heroMaxHp - match.heroHp, hero.focusHeal);
       match.heroHp += healed;
-      match.score += 14;
+      match.score += 15;
 
-      const hx = getTileCenterX(match.heroTile);
-      setHeroPose("guard", 420, { fromX: hx, toX: hx, dir: dirToEnemy, weaponType: hero.id });
-      if (!persisted.settings.reduceMotion) {
-        visual.heroGuardMs = 520;
-      }
+      const hpPos = getCellCenter(match.heroR, match.heroC);
+      setHeroPose("guard", 420, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: match.heroFacing });
+      if (!persisted.settings.reduceMotion) visual.heroGuardMs = 520;
       scheduleVisual(70, () => {
         visual.displayHeroHp = match.heroHp;
-        spawnShockwave(hx, 154, "#22c55e", 42);
-        spawnSparks(hx, 142, 0, 8, "#4ade80", 0.75);
-        spawnFloatingText(healed > 0 ? `방어 +${healed}HP` : `방어 +${gained}MP`, hx, 106, "#22c55e", false);
+        spawnShockwave(hpPos.x, hpPos.y, "#22c55e", 36);
+        spawnSparks(hpPos.x, hpPos.y, 0, 8, "#4ade80", 0.75);
+        spawnFloatingText(healed > 0 ? `방어 +${healed}HP` : `방어 +${gained}MP`, hpPos.x, hpPos.y - 34, "#22c55e", false);
         SoundEngine.triggerEventSound("focus");
       });
-      turnNotes.push(`방어·집중(피해 -70%, MP +${gained}${healed > 0 ? `, +${healed} HP` : ""})`);
+      turnNotes.push(`방어·집중(MP +${gained}${healed > 0 ? `, +${healed} HP` : ""})`);
     } else if (actionType === "ultimate") {
-      match.heroFacing = dirToEnemy;
-      if (match.heroMp >= GAME_CONFIG.ultCost) {
-        match.heroMp = 0;
-        let ultDmg = hero.ultDmg;
-        if (match.backstabReady) {
-          ultDmg = Math.round(ultDmg * (1 + GAME_CONFIG.backstabBonusRatio));
-          match.backstabReady = false;
-        }
-        if (pattern.type === "charge") {
-          ultDmg += hero.breakBonusDmg;
-          brokeCharge = true;
-        }
-        match.enemyHp = Math.max(0, match.enemyHp - ultDmg);
-        const hpAfterUlt = match.enemyHp;
-        match.score += ultDmg * 4 + 40;
+      const alive = getAliveEnemies();
+      if (match.heroMp >= GAME_CONFIG.ultCost && alive.length > 0) {
+        match.heroMp = hasRelic("manaCrystal") ? 1 : 0;
+        const baseUlt = Math.round((hero.ultDmg + (hasRelic("stormCore") ? 10 : 0)) * powerMult);
+        const bonus = match.backstabReady ? (hasRelic("shadowCloak") ? 0.6 : GAME_CONFIG.backstabBonusRatio) : 0;
+        match.backstabReady = false;
 
-        turnNotes.push(`필살기 [${hero.ultName}]! ${ultDmg} 폭발 피해${brokeCharge ? " + 차징 파쇄" : ""}`);
-        const kb = applyKnockbackToEnemy(dirToEnemy, 2, turnNotes);
-        const hpAfterWallSlam = match.enemyHp;
-
-        const hx = getTileCenterX(heroStartTile);
-        const preEx = getTileCenterX(enemyStartTile);
-        const postEx = getTileCenterX(match.enemyTile);
-
-        setHeroPose("ultimate", 460, { fromX: hx, toX: hx, dir: dirToEnemy, jumpHeight: 28, weaponType: hero.id });
-        scheduleVisual(10, () => {
-          visual.screenFlashMs = 150;
-          spawnShockwave(hx, 144, "#facc15", 48);
+        const hpPos = getCellCenter(match.heroR, match.heroC);
+        setHeroPose("ultimate", 440, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: match.heroFacing, jumpHeight: 24 });
+        scheduleVisual(15, () => {
+          visual.screenFlashMs = 140;
+          spawnShockwave(hpPos.x, hpPos.y, "#facc15", 48);
         });
-        scheduleVisual(170, () => {
-          visual.displayEnemyHp = hpAfterUlt;
-          visual.enemyHitFlashMs = 230;
-          visual.screenFlashMs = 220;
+
+        const ultResults = [];
+        alive.forEach((e) => {
+          const pat = getEnemyPatternObj(e);
+          let dmg = Math.round(baseUlt * (1 + bonus));
+          if (pat.type === "charge") {
+            dmg += hero.breakBonusDmg;
+            brokeEnemyUids.add(e.uid);
+          }
+          e.hp = Math.max(0, e.hp - dmg);
+          match.score += dmg * 4 + 30;
+          const prePos = getCellCenter(e.r, e.c);
+          const push = getCardinalStepToward(match.heroR, match.heroC, e.r, e.c);
+          const kb = applyKnockback2D(e, push.dr, push.dc, 2, turnNotes);
+          const postPos = getCellCenter(e.r, e.c);
+          ultResults.push({ uid: e.uid, dmg, hpAfter: e.hp, prePos, postPos, kb });
+        });
+
+        scheduleVisual(165, () => {
+          visual.screenFlashMs = 210;
           visual.shakeMs = 240;
           visual.shakeAmp = 6;
-          spawnBreathBeam(hx, preEx, 148, hero.slashColor);
-          spawnProjectile(hx, preEx, 148, "#facc15", 24);
-          spawnSlashArc(preEx, 148, dirToEnemy, "#facc15", 60);
-          spawnSlashArc(preEx, 148, -dirToEnemy, hero.slashColor, 52);
-          spawnShockwave(preEx, 150, "#facc15", 74);
-          spawnSparks(preEx, 148, dirToEnemy, 18, "#facc15", 1.35);
-          spawnFloatingText(`${hero.ultName} -${ultDmg}!`, preEx, 86, "#facc15", true);
           SoundEngine.triggerEventSound("ultimate");
-          if (kb.moved) {
-            setEnemyPose("knockback", 230, { fromX: preEx, toX: postEx, dir: dirToEnemy, jumpHeight: 22, weaponType: wave.id });
-          } else {
-            setEnemyPose("hurt", 230, { fromX: preEx, toX: preEx, dir: dirToEnemy, weaponType: wave.id });
-          }
-        });
-        if (kb.hitWall) {
-          scheduleVisual(270, () => {
-            visual.displayEnemyHp = hpAfterWallSlam;
-            visual.shakeMs = 210;
-            visual.shakeAmp = 6;
-            spawnShockwave(postEx, 150, "#f43f5e", 60);
-            spawnSparks(postEx, 148, -dirToEnemy, 16, "#facc15", 1.3);
-            spawnFloatingText(`벽 충돌 -${kb.wallDmg}!`, postEx, 76, "#f43f5e", true);
-            SoundEngine.triggerEventSound("wallSlam");
+          ultResults.forEach((res) => {
+            const ev = visual.enemyVisuals.get(res.uid);
+            if (ev) {
+              ev.displayHp = res.hpAfter;
+              ev.hitFlashMs = 220;
+            }
+            spawnBreathBeam(hpPos.x, hpPos.y, res.prePos.x, res.prePos.y, hero.slashColor);
+            spawnSlashArc(res.prePos.x, res.prePos.y, 1, "#facc15", 46);
+            spawnShockwave(res.prePos.x, res.prePos.y, "#facc15", 58);
+            spawnSparks(res.prePos.x, res.prePos.y, 1, 14, "#facc15", 1.3);
+            spawnFloatingText(`${hero.ultName} -${res.dmg}!`, res.prePos.x, res.prePos.y - 36, "#facc15", true);
+            if (res.kb.moved) {
+              setEnemyPose(res.uid, "knockback", 220, { fromX: res.prePos.x, fromY: res.prePos.y, toX: res.postPos.x, toY: res.postPos.y, jumpHeight: 18 });
+            } else {
+              setEnemyPose(res.uid, "hurt", 210);
+            }
           });
-        }
+        });
+
+        turnNotes.unshift(`광역 필살기 [${hero.ultName}] 발동!`);
       } else {
         dodgedByUlt = true;
-        const backDir = -dirToEnemy;
-        const safeTile = Math.max(0, Math.min(GAME_CONFIG.tileCount - 1, match.heroTile + backDir));
-        if (safeTile !== match.enemyTile) {
-          match.heroTile = safeTile;
+        const primary = findPrimaryTarget(false);
+        const away = primary ? getCardinalStepToward(primary.r, primary.c, match.heroR, match.heroC) : { dr: 0, dc: -1 };
+        const nr = Math.max(0, Math.min(GAME_CONFIG.gridRows - 1, match.heroR + away.dr));
+        const nc = Math.max(0, Math.min(GAME_CONFIG.gridCols - 1, match.heroC + away.dc));
+        const fromPos = getCellCenter(heroStartR, heroStartC);
+        if (!getEnemyAt(nr, nc)) {
+          match.heroR = nr;
+          match.heroC = nc;
         }
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
         match.score += 12;
-        const fromX = getTileCenterX(heroStartTile);
-        const toX = getTileCenterX(match.heroTile);
-        setHeroPose("dash", 240, { fromX, toX, dir: backDir, jumpHeight: 22 });
+        const toPos = getCellCenter(match.heroR, match.heroC);
+        setHeroPose("dash", 220, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 20 });
         SoundEngine.triggerEventSound("dash");
-        scheduleVisual(50, () => spawnAfterimage(hero.id, fromX - 36, 122, backDir, "#93c5fd"));
-        scheduleVisual(180, () => spawnFloatingText("긴급 백스텝!", toX, 106, "#38bdf8", false));
-        turnNotes.push(`긴급 회피(${match.heroTile + 1}번 칸 이동 · MP +1)`);
+        scheduleVisual(50, () => spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, match.heroFacing));
+        scheduleVisual(160, () => spawnFloatingText("긴급 백스텝!", toPos.x, toPos.y - 32, "#38bdf8", false));
+        turnNotes.push(`긴급 회피(${match.heroR + 1}행 ${match.heroC + 1}열 · MP +1)`);
       }
     } else {
       return false;
     }
 
-    // 1) 적 처치 시 다음 웨이브 또는 최종 승리 전환
-    const waveOutcome = checkWaveAdvanceOrVictory(hero, turnNotes);
-    beat1Ended = waveOutcome.ended;
-    beat1WaveAdvanced = waveOutcome.waveAdvanced;
-
-    if (beat1WaveAdvanced) {
-      // Beat 1 동안 기존 몬스터 사망 연출을 유지한 뒤 250ms에 새 웨이브 몬스터 소환
-      if (!persisted.settings.reduceMotion) {
-        visual.enemySpriteIdOverride = wave.id;
-        visual.displayEnemyMaxHp = wave.maxHp;
-        const newWaveTileX = getTileCenterX(match.enemyTile);
-        const newWaveHp = match.enemyHp;
-        const heroHealedHp = match.heroHp;
-        scheduleVisual(260, () => {
-          visual.enemySpriteIdOverride = null;
-          visual.displayEnemyMaxHp = null;
-          visual.enemyVisualX = newWaveTileX;
-          visual.displayEnemyHp = newWaveHp;
-          visual.lagEnemyHp = newWaveHp;
-          visual.displayHeroHp = heroHealedHp;
-          setEnemyPose("move", 220, { fromX: newWaveTileX, toX: newWaveTileX, dir: match.enemyFacing, jumpHeight: 24 });
-          spawnShockwave(newWaveTileX, 152, "#38bdf8", 68);
+    // 영웅 이동 후 바닥 특수 타일 효과 처리
+    const landedTile = getSpecialTileAt(match.heroR, match.heroC);
+    if (landedTile) {
+      if (landedTile.type === "spike" && (match.heroR !== heroStartR || match.heroC !== heroStartC)) {
+        match.heroHp = Math.max(0, match.heroHp - GAME_CONFIG.heroSpikeStepDmg);
+        turnNotes.push(`가시 함정 밟음(-${GAME_CONFIG.heroSpikeStepDmg} HP)`);
+        const hpPos = getCellCenter(match.heroR, match.heroC);
+        scheduleVisual(180, () => {
+          visual.displayHeroHp = match.heroHp;
+          spawnFloatingText(`함정 -${GAME_CONFIG.heroSpikeStepDmg}`, hpPos.x, hpPos.y - 28, "#f43f5e", false);
         });
+      } else if (landedTile.type === "heal") {
+        const healAmt = Math.min(match.heroMaxHp - match.heroHp, GAME_CONFIG.healTileAmt);
+        if (healAmt > 0) {
+          match.heroHp += healAmt;
+          turnNotes.push(`치유의 샘(+${healAmt} HP)`);
+          const hpPos = getCellCenter(match.heroR, match.heroC);
+          scheduleVisual(190, () => {
+            visual.displayHeroHp = match.heroHp;
+            spawnFloatingText(`샘 +${healAmt}HP`, hpPos.x, hpPos.y - 28, "#22c55e", false);
+          });
+        }
       }
-      match.turn += 1;
-      refreshEnemyTelegraph();
-      match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
-      syncAllUI();
-      return true;
     }
 
-    if (beat1Ended) {
-      return true;
-    }
-
-    // 2) Beat 2: 적 턴 응수 처리 (t = 280ms ~ 540ms 순차 연출)
-    const enemyPostBeat1Tile = match.enemyTile;
-    let enemyChasedFromX = null;
-    let enemyChasedToX = null;
-    let enemyChasedDir = -1;
-
-    if (brokeCharge) {
-      match.enemyStunned = true;
-      match.enemyPatternIndex += 1;
-    } else if (pattern.type === "stunned") {
-      match.enemyStunned = false;
-      turnNotes.push(`${wave.name} 기절 회복`);
-      match.enemyPatternIndex += 1;
-    } else if (pattern.type === "charge") {
-      turnNotes.push(`${wave.name} 강공격 에너지 충전 완료!`);
-      const ex = getTileCenterX(match.enemyTile);
-      scheduleVisual(270, () => {
-        setEnemyPose("guard", 220, { fromX: ex, toX: ex, dir: match.enemyFacing, weaponType: wave.id });
-        spawnShockwave(ex, 146, "#facc15", 46);
+    // 보스 2페이즈 각성 체크
+    const bossAwakened = checkBossPhase2Trigger(turnNotes);
+    if (bossAwakened) {
+      const bPos = getCellCenter(bossAwakened.r, bossAwakened.c);
+      scheduleVisual(210, () => {
+        visual.shakeMs = 260;
+        visual.shakeAmp = 6;
+        spawnShockwave(bPos.x, bPos.y, "#f43f5e", 72);
+        spawnFloatingText("★ 2페이즈 광폭화! ★", bPos.x, bPos.y - 44, "#f43f5e", true);
       });
-      match.enemyPatternIndex += 1;
-    } else {
-      const heroStillInDanger = currentDangerSnapshot.includes(match.heroTile);
-      const scaledDmg = getScaledPatternDmg(pattern);
-      const hx = getTileCenterX(match.heroTile);
-      const ex = getTileCenterX(match.enemyTile);
-      const enemyAtkDir = match.heroTile >= match.enemyTile ? 1 : -1;
+    }
 
-      if (pattern.type === "guard" && (actionType === "attack" || actionType === "skill")) {
+    // 스테이지 클리어 / 최종 승리 판정
+    const clearResult = checkStageClearOrVictory(turnNotes);
+    if (clearResult.ended || clearResult.stageCleared) {
+      return true;
+    }
+
+    // Beat 2: 생존한 다수 적들의 순차 응수 & 이동
+    const aliveEnemies = getAliveEnemies();
+    const hx = getCellCenter(match.heroR, match.heroC);
+    let dodgedThisTurn = false;
+    let lastHitCause = `Stage ${stage.stageNumber} 전투 불능`;
+
+    aliveEnemies.forEach((enemy, idx) => {
+      if (match.heroHp <= 0 || enemy.hp <= 0) return;
+
+      const beatDelay = 270 + idx * 110;
+      const pat = getEnemyPatternObj(enemy);
+      const ex = getCellCenter(enemy.r, enemy.c);
+      const enemyAtkDir = match.heroC >= enemy.c ? 1 : -1;
+
+      if (brokeEnemyUids.has(enemy.uid)) {
+        enemy.stunned = true;
+        enemy.patternIndex += 1;
+        return;
+      }
+      if (pat.type === "stunned") {
+        enemy.stunned = false;
+        enemy.patternIndex += 1;
+        turnNotes.push(`[${enemy.name}] 기절 회복`);
+        return;
+      }
+      if (pat.type === "charge") {
+        enemy.patternIndex += 1;
+        scheduleVisual(beatDelay, () => {
+          setEnemyPose(enemy.uid, "guard", 200, { dir: enemyAtkDir });
+          spawnShockwave(ex.x, ex.y, "#facc15", 36);
+        });
+        return;
+      }
+
+      const scaledDmg = getScaledPatternDmg(pat);
+      const heroInDanger = enemy.dangerCells.some((pt) => pt.r === match.heroR && pt.c === match.heroC);
+      const distToHero = manhattanDist(match.heroR, match.heroC, enemy.r, enemy.c);
+
+      if (pat.type === "guard" && (actionType === "attack" || actionType === "skill") && distToHero <= 2) {
         let recoil = scaledDmg;
         if (playerGuarding) recoil = Math.max(1, Math.round(recoil * 0.3));
         match.heroHp = Math.max(0, match.heroHp - recoil);
-        const heroHpAfterRecoil = match.heroHp;
-        turnNotes.push(`${wave.name} 방패 반격(${recoil} 피해)`);
-
-        scheduleVisual(280, () => {
-          setEnemyPose("guard", 210, { fromX: ex, toX: ex, dir: enemyAtkDir, weaponType: wave.id });
-          spawnShockwave(ex, 150, "#f59e0b", 38);
+        const hpNow = match.heroHp;
+        lastHitCause = `Stage ${stage.stageNumber} ${enemy.name} 반격`;
+        turnNotes.push(`[${enemy.name}] 방패 반격(${recoil})`);
+        scheduleVisual(beatDelay, () => {
+          setEnemyPose(enemy.uid, "guard", 190, { dir: enemyAtkDir });
         });
-        scheduleVisual(350, () => {
-          visual.displayHeroHp = heroHpAfterRecoil;
+        scheduleVisual(beatDelay + 70, () => {
+          visual.displayHeroHp = hpNow;
           visual.heroHitFlashMs = 120;
-          setHeroPose("hurt", 190, { fromX: hx, toX: hx, dir: enemyAtkDir });
-          spawnFloatingText(`반격 -${recoil}`, hx, 110, "#fb7185", false);
+          setHeroPose("hurt", 180, { dir: enemyAtkDir });
+          spawnFloatingText(`반격 -${recoil}`, hx.x, hx.y - 30, "#fb7185", false);
           SoundEngine.triggerEventSound("enemyHit");
         });
-      } else if (heroStillInDanger && scaledDmg > 0) {
+      } else if (heroInDanger && scaledDmg > 0) {
         let incoming = scaledDmg;
+        const guardRatio = hasRelic("ironAegis") ? 0.85 : GAME_CONFIG.guardDamageReduction;
         let parryTriggered = false;
-        let parryCounterDmg = 0;
-        let enemyHpAfterParry = match.enemyHp;
-        let parryOutcome = { ended: false, waveAdvanced: false };
+        let parryDmg = 0;
 
         if (playerGuarding) {
-          incoming = Math.max(1, Math.round(incoming * (1 - GAME_CONFIG.guardDamageReduction)));
-          if (dist <= 1) {
+          incoming = Math.max(1, Math.round(incoming * (1 - guardRatio)));
+          if (distToHero <= 1) {
             parryTriggered = true;
-            parryCounterDmg = hero.guardReflectDmg;
-            match.enemyHp = Math.max(0, match.enemyHp - parryCounterDmg);
-            enemyHpAfterParry = match.enemyHp;
-            match.score += parryCounterDmg * 4 + 18;
-            turnNotes.push(`패링 반격(${parryCounterDmg} 피해)`);
-            parryOutcome = checkWaveAdvanceOrVictory(hero, turnNotes);
+            parryDmg = hero.guardReflectDmg + (hasRelic("flameBlade") ? 6 : 0) + (hasRelic("ironAegis") ? 8 : 0);
+            enemy.hp = Math.max(0, enemy.hp - parryDmg);
+            match.score += parryDmg * 4 + 18;
+            turnNotes.push(`패링 반격(${parryDmg})`);
           }
         }
 
         match.heroHp = Math.max(0, match.heroHp - incoming);
-        const heroHpAfterEnemyAtk = match.heroHp;
-        turnNotes.push(`${wave.name} 피격(${incoming} 피해)`);
+        const heroHpNow = match.heroHp;
+        const enemyHpNow = enemy.hp;
+        lastHitCause =
+          pat.type === "heavy" || pat.type === "breath" || pat.type === "meteor"
+            ? `Stage ${stage.stageNumber} ${enemy.name} 강공격 피격`
+            : `Stage ${stage.stageNumber} ${enemy.name} 피격`;
+        turnNotes.push(`[${enemy.name}] 피격(${incoming})`);
 
-        scheduleVisual(280, () => {
-          setEnemyPose(pattern.type === "breath" || pattern.isMeteor ? "skill" : "attack", 260, {
-            fromX: ex,
-            toX: ex,
-            dir: enemyAtkDir,
-            weaponType: wave.id
-          });
-          if (pattern.type === "breath") {
-            spawnBreathBeam(ex, hx, 148, "#f43f5e");
-          } else if (pattern.isMeteor) {
-            currentDangerSnapshot.forEach((tileIdx) => spawnMeteor(getTileCenterX(tileIdx), "#f43f5e"));
-          } else if (pattern.type === "pierce" || Math.abs(match.enemyTile - match.heroTile) > 1) {
-            spawnProjectile(ex, hx, 148, "#f43f5e", 16);
+        scheduleVisual(beatDelay, () => {
+          setEnemyPose(enemy.uid, pat.type === "breath" || pat.type === "meteor" ? "skill" : "attack", 240, { dir: enemyAtkDir });
+          if (pat.type === "breath") {
+            spawnBreathBeam(ex.x, ex.y, hx.x, hx.y, "#f43f5e");
+          } else if (pat.type === "meteor") {
+            enemy.dangerCells.forEach((pt) => {
+              const mp = getCellCenter(pt.r, pt.c);
+              spawnMeteor(mp.x, mp.y, "#f43f5e");
+            });
+          } else if (distToHero > 1) {
+            spawnProjectile(ex.x, ex.y, hx.x, hx.y, "#f43f5e", 12);
           }
         });
 
-        scheduleVisual(390, () => {
-          visual.displayHeroHp = heroHpAfterEnemyAtk;
-          visual.heroHitFlashMs = 160;
-          visual.shakeMs = playerGuarding ? 100 : 190;
-          visual.shakeAmp = playerGuarding ? 2.5 : 5;
-          spawnSlashArc(hx, 150, enemyAtkDir, "#f43f5e", 44);
-          spawnSparks(hx, 148, enemyAtkDir, 11, "#f43f5e", 1.05);
-          spawnFloatingText(`-${incoming}`, hx, 112, "#ef4444", !playerGuarding);
+        scheduleVisual(beatDelay + 95, () => {
+          visual.displayHeroHp = heroHpNow;
+          visual.heroHitFlashMs = 150;
+          visual.shakeMs = playerGuarding ? 90 : 180;
+          visual.shakeAmp = playerGuarding ? 2.5 : 4.8;
+          spawnSlashArc(hx.x, hx.y, enemyAtkDir, "#f43f5e", 34);
+          spawnSparks(hx.x, hx.y, enemyAtkDir, 10, "#f43f5e", 1.0);
+          spawnFloatingText(`-${incoming}`, hx.x, hx.y - 30, "#ef4444", !playerGuarding);
 
           if (parryTriggered) {
-            visual.displayEnemyHp = enemyHpAfterParry;
-            visual.enemyHitFlashMs = 150;
-            setHeroPose("parry", 240, { fromX: hx, toX: hx, dir: dirToEnemy, weaponType: hero.id });
-            setEnemyPose("hurt", 190, { fromX: ex, toX: ex, dir: dirToEnemy, weaponType: wave.id });
-            spawnSlashArc(ex, 150, dirToEnemy, "#38bdf8", 44);
-            spawnShockwave(hx + dirToEnemy * 20, 150, "#facc15", 48);
-            spawnFloatingText(`패링 -${parryCounterDmg}!`, ex, 94, "#38bdf8", true);
-            SoundEngine.triggerEventSound("parry");
-          } else {
-            if (!playerGuarding) {
-              setHeroPose("hurt", 210, { fromX: hx, toX: hx, dir: enemyAtkDir });
-              SoundEngine.triggerEventSound("enemyHit");
+            const ev = visual.enemyVisuals.get(enemy.uid);
+            if (ev) {
+              ev.displayHp = enemyHpNow;
+              ev.hitFlashMs = 150;
             }
+            setHeroPose("parry", 220, { dir: -enemyAtkDir });
+            setEnemyPose(enemy.uid, "hurt", 180, { dir: -enemyAtkDir });
+            spawnSlashArc(ex.x, ex.y, -enemyAtkDir, "#38bdf8", 34);
+            spawnFloatingText(`패링 -${parryDmg}!`, ex.x, ex.y - 34, "#38bdf8", true);
+            SoundEngine.triggerEventSound("parry");
+          } else if (!playerGuarding) {
+            setHeroPose("hurt", 200, { dir: enemyAtkDir });
+            SoundEngine.triggerEventSound("enemyHit");
           }
         });
-
-        if (parryOutcome.ended) {
-          return true;
-        }
-        if (parryOutcome.waveAdvanced) {
-          if (!persisted.settings.reduceMotion) {
-            visual.enemySpriteIdOverride = wave.id;
-            visual.displayEnemyMaxHp = wave.maxHp;
-            const newTileX = getTileCenterX(match.enemyTile);
-            const newHp = match.enemyHp;
-            const newHeroHp = match.heroHp;
-            scheduleVisual(520, () => {
-              visual.enemySpriteIdOverride = null;
-              visual.displayEnemyMaxHp = null;
-              visual.enemyVisualX = newTileX;
-              visual.displayEnemyHp = newHp;
-              visual.lagEnemyHp = newHp;
-              visual.displayHeroHp = newHeroHp;
-              spawnShockwave(newTileX, 152, "#38bdf8", 68);
-            });
+      } else if (scaledDmg > 0 && enemy.dangerCells.length > 0) {
+        const wasThreatened = dangerBeforeTurn.has(cellKey(heroStartR, heroStartC));
+        const movedOut = match.heroR !== heroStartR || match.heroC !== heroStartC || dodgedByUlt;
+        if (wasThreatened && movedOut && !dodgedThisTurn) {
+          dodgedThisTurn = true;
+          match.dodgeCount += 1;
+          match.score += 35;
+          if (hasRelic("galeBoots")) {
+            match.heroHp = Math.min(match.heroMaxHp, match.heroHp + 8);
           }
-          match.turn += 1;
-          refreshEnemyTelegraph();
-          match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
-          syncAllUI();
-          return true;
-        }
-      } else if (scaledDmg > 0) {
-        const movedAway = match.heroTile !== heroStartTile || dodgedByUlt;
-        const missTargetX = currentDangerSnapshot.length > 0 ? getTileCenterX(currentDangerSnapshot[0]) : hx;
-
-        scheduleVisual(280, () => {
-          setEnemyPose(pattern.type === "breath" || pattern.isMeteor ? "skill" : "attack", 240, {
-            fromX: ex,
-            toX: ex,
-            dir: enemyAtkDir,
-            weaponType: wave.id
-          });
-          if (pattern.type === "breath") {
-            spawnBreathBeam(ex, missTargetX, 148, "#f43f5e");
-          } else if (pattern.isMeteor) {
-            currentDangerSnapshot.forEach((tileIdx) => spawnMeteor(getTileCenterX(tileIdx), "#f43f5e"));
-          }
-        });
-        scheduleVisual(370, () => {
-          spawnSlashArc(missTargetX, 150, enemyAtkDir, "#94a3b8", 38);
-          if (movedAway && currentDangerSnapshot.length > 0) {
-            spawnFloatingText("MISS! 회피 +30", hx, 102, "#22c55e", false);
+          if (match.dodgeCount >= 5) unlockAchievement("dodgeFive");
+          turnNotes.push(`위험 타일 회피!(+35점${hasRelic("galeBoots") ? ", +8 HP" : ""})`);
+          const hpNow = match.heroHp;
+          scheduleVisual(beatDelay + 70, () => {
+            visual.displayHeroHp = hpNow;
+            spawnFloatingText("MISS! 회피 +35", hx.x, hx.y - 32, "#22c55e", false);
             SoundEngine.triggerEventSound("dodge");
-          }
-        });
-
-        if (movedAway && currentDangerSnapshot.length > 0) {
-          match.score += 30;
-          turnNotes.push(`위험 타일 회피 성공!(+30점)`);
-        } else {
-          turnNotes.push(`${wave.name} 공격 빗나감`);
-        }
-      }
-
-      if (!match.enemyStunned && Math.abs(match.enemyTile - match.heroTile) > 2 && !pattern.isMeteor) {
-        const stepDir = match.heroTile > match.enemyTile ? 1 : -1;
-        const nextEnemyTile = match.enemyTile + stepDir;
-        if (nextEnemyTile !== match.heroTile && nextEnemyTile >= 0 && nextEnemyTile < GAME_CONFIG.tileCount) {
-          enemyChasedFromX = getTileCenterX(enemyPostBeat1Tile);
-          match.enemyTile = nextEnemyTile;
-          enemyChasedToX = getTileCenterX(match.enemyTile);
-          enemyChasedDir = stepDir;
-        }
-      }
-
-      if (enemyChasedFromX !== null) {
-        scheduleVisual(480, () => {
-          setEnemyPose("move", 200, {
-            fromX: enemyChasedFromX,
-            toX: enemyChasedToX,
-            dir: enemyChasedDir,
-            jumpHeight: 16,
-            weaponType: wave.id
           });
-        });
+        }
       }
 
-      match.enemyPatternIndex += 1;
+      // 적이 살아있고 사거리/정렬이 필요하면 영웅 쪽으로 1칸 이동 추격 (대각선 고착 방지)
+      const desiredDist = enemy.id === "darkMage" ? 3 : 1;
+      const curDist = manhattanDist(match.heroR, match.heroC, enemy.r, enemy.c);
+      if (enemy.hp > 0 && !enemy.stunned && curDist > desiredDist) {
+        const primaryStep = getCardinalStepToward(enemy.r, enemy.c, match.heroR, match.heroC);
+        const altStep =
+          primaryStep.dr !== 0
+            ? { dr: 0, dc: match.heroC > enemy.c ? 1 : match.heroC < enemy.c ? -1 : 0 }
+            : { dr: match.heroR > enemy.r ? 1 : match.heroR < enemy.r ? -1 : 0, dc: 0 };
+        const candidates = altStep.dr !== 0 || altStep.dc !== 0 ? [primaryStep, altStep] : [primaryStep];
+
+        for (let ci = 0; ci < candidates.length; ci += 1) {
+          const stp = candidates[ci];
+          const nr = enemy.r + stp.dr;
+          const nc = enemy.c + stp.dc;
+          const occupied = (nr === match.heroR && nc === match.heroC) || Boolean(getEnemyAt(nr, nc, enemy.uid));
+          if (!occupied && nr >= 0 && nr < GAME_CONFIG.gridRows && nc >= 0 && nc < GAME_CONFIG.gridCols) {
+            const fromPos = getCellCenter(enemy.r, enemy.c);
+            enemy.r = nr;
+            enemy.c = nc;
+            const toPos = getCellCenter(nr, nc);
+            scheduleVisual(beatDelay + 170, () => {
+              setEnemyPose(enemy.uid, "move", 190, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: stp.dc || enemy.facing, jumpHeight: 13 });
+            });
+            break;
+          }
+        }
+      }
+
+      enemy.patternIndex += 1;
+    });
+
+    // 패링 등으로 적이 죽어 스테이지가 클리어됐는지 재확인
+    const postBeat2Clear = checkStageClearOrVictory(turnNotes);
+    if (postBeat2Clear.ended || postBeat2Clear.stageCleared) {
+      return true;
     }
 
     if (match.heroHp <= 0) {
-      const failWave = getCurrentWave();
-      const causeLabel =
-        pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor
-          ? `Wave ${failWave.waveNumber} ${failWave.name} 강공격 피격`
-          : `Wave ${failWave.waveNumber} ${failWave.name} 전투 불능`;
-      finishMatch("DEFEAT", causeLabel);
+      finishMatch("DEFEAT", lastHitCause);
       return true;
     }
 
     match.turn += 1;
-    refreshEnemyTelegraph();
+    refreshAllEnemyTelegraphs();
     match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
     syncAllUI();
     return true;
   }
 
   function handleTurnTimeout() {
-    if (match.phase !== "PLAYING") {
-      return;
-    }
+    if (match.phase !== "PLAYING") return;
     flushVisualTimeline();
-    const wave = getCurrentWave();
-    const timeoutDmg = Math.round(wave.timeoutDmg * GAME_CONFIG.enemyAtkMultiplier);
+    const stage = getCurrentStage();
+    const primary = findPrimaryTarget(false);
+    const tpl = primary ? ENEMY_TEMPLATES[primary.id] : ENEMY_TEMPLATES.goblin;
+    const timeoutDmg = Math.round(tpl.timeoutDmg * GAME_CONFIG.enemyAtkMultiplier);
     match.heroHp = Math.max(0, match.heroHp - timeoutDmg);
     match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
     match.turn += 1;
-    match.enemyPatternIndex += 1;
-    match.enemyStunned = false;
-    refreshEnemyTelegraph();
+    getAliveEnemies().forEach((e) => {
+      e.patternIndex += 1;
+      e.stunned = false;
+    });
+    refreshAllEnemyTelegraphs();
 
-    const hx = getTileCenterX(match.heroTile);
-    const ex = getTileCenterX(match.enemyTile);
-    const atkDir = match.heroTile >= match.enemyTile ? 1 : -1;
+    const hx = getCellCenter(match.heroR, match.heroC);
     if (!persisted.settings.reduceMotion) {
       visual.displayHeroHp = match.heroHp;
       visual.heroHitFlashMs = 180;
       visual.shakeMs = 160;
       visual.shakeAmp = 4;
-      setEnemyPose("attack", 240, { fromX: ex, toX: ex, dir: atkDir, weaponType: wave.id });
-      setHeroPose("hurt", 210, { fromX: hx, toX: hx, dir: atkDir });
+      setHeroPose("hurt", 200, { dir: -match.heroFacing });
     }
-    spawnFloatingText(`시간초과 -${timeoutDmg}`, hx, 104, "#ef4444", true);
+    spawnFloatingText(`시간초과 -${timeoutDmg}`, hx.x, hx.y - 32, "#ef4444", true);
     SoundEngine.triggerEventSound("enemyHit");
 
     if (match.heroHp <= 0) {
-      finishMatch("DEFEAT", `Wave ${wave.waveNumber} 턴 제한 시간 초과 기습 피해`);
+      finishMatch("DEFEAT", `Stage ${stage.stageNumber} 턴 제한 시간 초과 기습 피해`);
       return;
     }
 
-    match.lastLog = `턴 제한 12초 초과! [${wave.name}]의 기습으로 ${timeoutDmg} 피해를 입었습니다.`;
+    match.lastLog = `턴 제한 12초 초과! [${stage.name}] 적의 기습으로 ${timeoutDmg} 피해를 입었습니다.`;
     syncAllUI();
   }
 
@@ -2086,12 +2464,13 @@
    * 10. 일시정지 · 포커스 보호 · 옵션 토글 · 저장소 초기화
    * ========================================================================= */
   function togglePause() {
-    if (match.phase === "PLAYING") {
+    if (match.phase === "PLAYING" || match.phase === "REWARD") {
+      match.pausedReturnPhase = match.phase;
       match.phase = "PAUSED";
       match.lastLog = `일시정지됨 — 남은 턴 시간 ${(match.turnRemainingMs / 1000).toFixed(1)}초에서 멈췄습니다.`;
       syncAllUI();
     } else if (match.phase === "PAUSED") {
-      match.phase = "PLAYING";
+      match.phase = match.pausedReturnPhase || "PLAYING";
       lastFrameTimestamp = performance.now();
       match.lastLog = `전투 재개! 멈췄던 ${(match.turnRemainingMs / 1000).toFixed(1)}초 시점부터 이어집니다.`;
       syncAllUI();
@@ -2120,15 +2499,13 @@
     freshDefaults.settings.reduceMotion = persisted.settings.reduceMotion;
     persisted = freshDefaults;
     savePersistedData(persisted);
-    storageStatus = {
-      code: "default",
-      message: "저장 데이터를 기본값으로 초기화했습니다."
-    };
+    storageStatus = { code: "default", message: "저장 데이터를 기본값으로 초기화했습니다." };
 
     match = createFreshMatchState("READY");
     clearVisualEffectsImmediately();
     match.lastLog = "보존 기록과 현재 판 상태가 모두 기본값으로 초기화되었습니다.";
     renderHeaderMascot();
+    buildHeroRosterCards();
     syncAllUI();
   }
 
@@ -2177,16 +2554,45 @@
           <td><strong>${escapeHtml(item.outcome)}</strong></td>
           <td>${item.score}점</td>
           <td>${item.elapsedSec.toFixed(1)}s</td>
-          <td>Wave ${item.waveReached} / ${item.turns}턴</td>
+          <td>Stage ${item.stageReached} / ${item.turns}턴</td>
           <td>${escapeHtml(item.reason)}</td>
         </tr>`
       )
       .join("");
   }
 
+  function renderAchievements() {
+    dom.achievementStrip.innerHTML = ACHIEVEMENTS.map((ach) => {
+      const unlocked = persisted.achievements.includes(ach.id);
+      return `<div class="ach-chip ${unlocked ? "is-unlocked" : ""}" title="${escapeHtml(ach.desc)}">${
+        unlocked ? "★ " : "○ "
+      }${escapeHtml(ach.label)}</div>`;
+    }).join("");
+  }
+
+  function renderRelicChoices() {
+    dom.relicChoices.innerHTML = "";
+    match.rewardChoices.forEach((relic, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "relic-card";
+      btn.dataset.relicIndex = String(idx);
+      btn.innerHTML = `
+        <span class="relic-card-top">
+          <span class="key-cap">${idx + 1}</span>
+          <strong>${escapeHtml(relic.name)}</strong>
+        </span>
+        <span><b>${escapeHtml(relic.badge)}</b> · ${escapeHtml(relic.desc)}</span>
+      `;
+      btn.addEventListener("click", () => chooseRelic(idx));
+      dom.relicChoices.appendChild(btn);
+    });
+  }
+
   function syncAllUI() {
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
     const selectedHero = getSelectedHero();
+    const aliveEnemies = getAliveEnemies();
 
     document.body.classList.toggle("reduce-motion", persisted.settings.reduceMotion);
     dom.difficultyChip.textContent = `적 공격 배율 ${GAME_CONFIG.enemyAtkMultiplier.toFixed(2)}x`;
@@ -2208,8 +2614,11 @@
     } else if (match.phase === "PLAYING") {
       dom.stateBadge.classList.add("state-playing");
       dom.stateBadge.textContent = match.windowFocused
-        ? `진행 중 · Wave ${match.waveIndex + 1}`
+        ? `진행 중 · Stage ${match.stageIndex + 1}`
         : "포커스 보호 · 대기";
+    } else if (match.phase === "REWARD") {
+      dom.stateBadge.classList.add("state-reward");
+      dom.stateBadge.textContent = "유물 선택 (3택 1)";
     } else if (match.phase === "PAUSED") {
       dom.stateBadge.classList.add("state-paused");
       dom.stateBadge.textContent = "일시정지됨";
@@ -2221,47 +2630,63 @@
       dom.stateBadge.textContent = "실패 (DEFEAT)";
     }
 
-    dom.hudWave.textContent = `${match.waveIndex + 1} / ${WAVES.length}`;
+    dom.hudWave.textContent = `${match.stageIndex + 1} / ${STAGES.length}`;
+    dom.hudEnemies.textContent = String(aliveEnemies.length);
+    dom.hudRelics.textContent = `${match.relics.length}개`;
     dom.hudTurn.textContent = String(match.turn);
     dom.hudActions.textContent = String(match.actionCount);
     dom.hudScore.textContent = String(match.score);
     updateTimerDOM();
 
+    dom.overlayCard.classList.toggle("is-reward-mode", match.phase === "REWARD");
     if (match.phase === "PLAYING") {
       dom.stageOverlay.hidden = true;
+      dom.relicChoices.hidden = true;
+      dom.overlayActions.hidden = false;
+    } else if (match.phase === "REWARD") {
+      dom.stageOverlay.hidden = false;
+      dom.overlayKicker.textContent = `STAGE ${match.stageIndex + 1} CLEARED · RELIC REWARD`;
+      dom.overlayTitle.textContent = "유물 강화 3택 1 (다음 스테이지 돌입)";
+      dom.overlayDesc.textContent = "원하는 유물을 클릭하거나 숫자 키 1 · 2 · 3으로 선택하세요 (+18 HP 회복 포함).";
+      dom.relicChoices.hidden = false;
+      dom.overlayActions.hidden = true;
+      renderRelicChoices();
     } else {
       dom.stageOverlay.hidden = false;
+      dom.relicChoices.hidden = true;
+      dom.overlayActions.hidden = false;
       if (match.phase === "READY") {
-        dom.overlayKicker.textContent = "SOLO SIDE-SCROLLING TURN ARENA";
+        dom.overlayKicker.textContent = "5×12 SOLO ROGUELITE ARENA";
         dom.overlayTitle.textContent = `[${selectedHero.name}] 출격 준비 완료`;
-        dom.overlayDesc.textContent = `${selectedHero.originTag}·${selectedHero.category} — ←·→로 위험 타일을 피하고 Z·X·C·V로 보스를 격파하세요.`;
+        dom.overlayDesc.textContent = `${selectedHero.originTag}·${selectedHero.category} — ↑↓←→로 2D 타일을 누비며 5스테이지 보스를 정복하세요.`;
         dom.btnOverlayPrimary.textContent = "▶ 선택한 영웅으로 전투 시작 (Enter)";
       } else if (match.phase === "PAUSED") {
         dom.overlayKicker.textContent = "GAME PAUSED";
         dom.overlayTitle.textContent = "전투가 일시정지되었습니다";
-        dom.overlayDesc.textContent = `Wave ${match.waveIndex + 1} · 턴 ${match.turn} · 남은 시간 ${(
+        dom.overlayDesc.textContent = `Stage ${match.stageIndex + 1} · 턴 ${match.turn} · 남은 시간 ${(
           match.turnRemainingMs / 1000
-        ).toFixed(1)}초 상태로 정지되어 있습니다.`;
+        ).toFixed(1)}초 상태로 멈춰 있습니다.`;
         dom.btnOverlayPrimary.textContent = "▶ 멈춘 시점부터 재개하기 (Enter / P)";
       } else if (match.phase === "VICTORY") {
-        dom.overlayKicker.textContent = "DUNGEON CLEARED · 성공";
+        dom.overlayKicker.textContent = "DUNGEON CONQUERED · 성공";
         dom.overlayTitle.textContent = `승리! 최종 점수 ${match.score}점 달성`;
-        dom.overlayDesc.textContent = `${hero.name} 영웅으로 ${match.turn}턴(${(match.elapsedMs / 1000).toFixed(
-          1
-        )}초) 만에 7타일 던전을 정복했습니다!`;
+        dom.overlayDesc.textContent = `${hero.name} 영웅 + 유물 ${match.relics.length}개로 ${match.turn}턴(${(
+          match.elapsedMs / 1000
+        ).toFixed(1)}초) 만에 5스테이지를 완주했습니다!`;
         dom.btnOverlayPrimary.textContent = "↻ 새 판 다시 시작하기 (Enter / R)";
       } else {
         dom.overlayKicker.textContent = "CHALLENGE FAILED · 실패";
         dom.overlayTitle.textContent = `패배 — ${match.endReason}`;
-        dom.overlayDesc.textContent = `도달 Wave ${match.waveIndex + 1}/3 · 점수 ${match.score}점 · 다시 시작하면 현재 판 상태가 초기화됩니다.`;
+        dom.overlayDesc.textContent = `도달 Stage ${match.stageIndex + 1}/5 · 점수 ${match.score}점 · 다시 시작하면 현재 판 상태가 초기화됩니다.`;
         dom.btnOverlayPrimary.textContent = "↻ 새 판 다시 시작하기 (Enter / R)";
       }
     }
 
     dom.battleLogText.textContent = match.lastLog;
-    dom.selectedHeroSummary.textContent = `선택됨: ${selectedHero.name} · 현재 위치 ${match.heroTile + 1}번 타일${
-      match.backstabReady ? " (급습 +30% 대기!)" : ""
-    }`;
+    const relicTags = match.relics.length ? ` · 유물 ${match.relics.map((r) => r.name).join(",")}` : "";
+    dom.selectedHeroSummary.textContent = `선택: ${selectedHero.name} (${match.heroR + 1}행 ${match.heroC + 1}열)${
+      match.backstabReady ? " [급습 대기]" : ""
+    }${relicTags}`;
 
     const cards = dom.heroRoster.querySelectorAll(".hero-card");
     cards.forEach((card) => {
@@ -2273,32 +2698,33 @@
     const empty = "◇".repeat(Math.max(0, GAME_CONFIG.maxMp - match.heroMp));
     dom.mpIndicator.textContent = `마나(MP): ${filled}${empty} (${match.heroMp} / ${GAME_CONFIG.maxMp})`;
 
-    dom.cmdAttackDesc.textContent = `전방 ${activeHero.attackDmg} 피해 (멀면 1칸 돌진 · MP +1)`;
+    const atkVal = activeHero.attackDmg + (hasRelic("flameBlade") ? 6 : 0);
+    dom.cmdAttackDesc.textContent = `최근접 적 ${atkVal} 피해 (멀면 1칸 돌진 · MP +1)`;
 
     const skillReady = match.heroMp >= GAME_CONFIG.skillCost;
     dom.cmdSkill.classList.toggle("skill-ready", skillReady);
     if (skillReady) {
       dom.cmdSkillName.textContent = activeHero.skillName;
       dom.cmdSkillBadge.textContent = "MP 2";
-      dom.cmdSkillDesc.textContent = `원거리 ${activeHero.skillDmg} 피해 + 1칸 넉백(벽 충돌 추가타)`;
+      dom.cmdSkillDesc.textContent = `원거리 ${activeHero.skillDmg + (hasRelic("stormCore") ? 10 : 0)} + 넉백(충돌 추가타)`;
     } else {
       dom.cmdSkillName.textContent = "마나 충전";
       dom.cmdSkillBadge.textContent = "MP +2";
-      dom.cmdSkillDesc.textContent = `기력 +2 충전 (2 MP 달성 시 ${activeHero.skillName} 개방)`;
+      dom.cmdSkillDesc.textContent = `기력 +2 충전 (2 MP 시 ${activeHero.skillName} 개방)`;
     }
 
-    dom.cmdGuardDesc.textContent = `피해 -70% · +${activeHero.focusHeal} HP · 근접 피격 시 반격`;
+    dom.cmdGuardDesc.textContent = `피해 ${hasRelic("ironAegis") ? "85" : "70"}%↓ · +${activeHero.focusHeal} HP · 인접 반격`;
 
     const ultReady = match.heroMp >= GAME_CONFIG.ultCost;
     dom.cmdUlt.classList.toggle("ult-ready", ultReady);
     if (ultReady) {
       dom.cmdUltName.textContent = activeHero.ultName;
-      dom.cmdUltBadge.textContent = "필살 4MP";
-      dom.cmdUltDesc.textContent = `전 레인 ${activeHero.ultDmg} 관통 폭발 + 2칸 넉백!`;
+      dom.cmdUltBadge.textContent = "MP 4";
+      dom.cmdUltDesc.textContent = `전체 적 ${activeHero.ultDmg + (hasRelic("stormCore") ? 10 : 0)} 광역 폭발 + 2칸 넉백!`;
     } else {
       dom.cmdUltName.textContent = "긴급 회피";
       dom.cmdUltBadge.textContent = "MP +1";
-      dom.cmdUltDesc.textContent = `뒤로 1칸 백스텝 회피 (4 MP 시 ${activeHero.ultName})`;
+      dom.cmdUltDesc.textContent = `적 반대 1칸 백스텝 (4 MP 시 ${activeHero.ultName})`;
     }
 
     dom.storageStatusBadge.className = "storage-badge";
@@ -2318,6 +2744,7 @@
     dom.statTotalClears.textContent = `${persisted.totalClears}회`;
     dom.statTotalRuns.textContent = `${persisted.totalRuns}판`;
     dom.statLastOutcome.textContent = persisted.lastOutcome;
+    renderAchievements();
 
     dom.btnToggleHistory.textContent = dom.historyDrawer.hidden
       ? `플레이 기록 표 보기 (${persisted.runHistory.length}건)`
@@ -2328,11 +2755,11 @@
   }
 
   /* =========================================================================
-   * 12. 7칸 횡스크롤 캔버스 · 다중 포즈 · 무기/방패 · 타격 VFX 렌더러
+   * 12. 5×12 2D 전술 그리드 · 다중 적 · 특수 타일 · 무기/방패 · VFX 렌더러
    * ========================================================================= */
   function drawHpBar(ctx, x, y, w, h, current, lagCurrent, max, fillColor) {
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    ctx.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
     ctx.fillStyle = "#334155";
     ctx.fillRect(x, y, w, h);
     if (max > 0 && lagCurrent > current) {
@@ -2345,63 +2772,10 @@
     ctx.fillRect(x, y, Math.round(w * ratio), h);
   }
 
-  function drawPixelSpriteWithStride(ctx, spriteId, originX, originY, pixelSize, flipX, flashWhite, stridePx) {
-    const grid = PIXEL_GRIDS[spriteId];
-    const palette = PIXEL_PALETTES[spriteId];
-    if (!grid || !palette) {
-      return;
-    }
-    for (let r = 0; r < grid.length; r += 1) {
-      const row = grid[r];
-      for (let c = 0; c < row.length; c += 1) {
-        const key = row[c];
-        if (key === ".") {
-          continue;
-        }
-        const color = flashWhite ? "#ffffff" : palette[key];
-        if (!color) {
-          continue;
-        }
-        const drawCol = flipX ? row.length - 1 - c : c;
-        let rowOffsetX = 0;
-        let rowOffsetY = 0;
-        if (stridePx !== 0 && r >= 13) {
-          const isLeftHalf = drawCol < 8;
-          rowOffsetX = isLeftHalf ? stridePx : -stridePx;
-          if (r >= 14) {
-            rowOffsetY = isLeftHalf ? (stridePx > 0 ? -2 : 0) : stridePx > 0 ? 0 : -2;
-          }
-        }
-        ctx.fillStyle = color;
-        ctx.fillRect(
-          Math.round(originX + drawCol * pixelSize + rowOffsetX),
-          Math.round(originY + r * pixelSize + rowOffsetY),
-          pixelSize,
-          pixelSize
-        );
-      }
-    }
-  }
-
-  function drawDragonWings(ctx, centerX, centerY, dir, clockMs, reduce) {
-    const flap = reduce ? 0 : Math.sin(clockMs / 150) * 6;
-    const backDir = -dir;
-    ctx.save();
-    ctx.translate(centerX + backDir * 16, centerY - 12);
-    ctx.fillStyle = "#312e81";
-    ctx.fillRect(backDir * 4 - 10, -14 + flap, 20, 14);
-    ctx.fillStyle = "#4c1d95";
-    ctx.fillRect(backDir * 10 - 12, -22 + flap * 1.2, 22, 12);
-    ctx.fillStyle = "#f43f5e";
-    ctx.fillRect(backDir * 14 - 4, -22 + flap * 1.2, 6, 4);
-    ctx.restore();
-  }
-
   function computeUnitPoseTransform(anim, unitId, clockMs, reduce, isPaused) {
     if (reduce) {
       return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0, swingActive: false };
     }
-
     const dir = anim.dir || 1;
     const pose = anim.pose || "idle";
     const dur = Math.max(1, anim.durationMs || 1);
@@ -2409,189 +2783,106 @@
 
     if (pose === "idle") {
       if (isPaused) {
-        return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0.12 * dir, swingActive: false };
+        return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0.1 * dir, swingActive: false };
       }
       const breath = Math.sin(clockMs / (unitId === "slime" ? 200 : 260));
-      const ampX = unitId === "slime" ? 0.065 : 0.03;
-      const ampY = unitId === "slime" ? 0.07 : 0.04;
+      const ampX = unitId === "slime" ? 0.06 : 0.03;
+      const ampY = unitId === "slime" ? 0.065 : 0.04;
       return {
         offsetX: 0,
-        offsetY: Math.round(breath * (unitId === "bossDragon" ? 2.5 : 1.5)),
+        offsetY: Math.round(breath * 1.4),
         scaleX: 1 + breath * ampX,
         scaleY: 1 - breath * ampY,
         tiltRad: 0,
         stridePx: 0,
-        swingAngle: (-0.25 + breath * 0.08) * dir,
+        swingAngle: (-0.2 + breath * 0.08) * dir,
         swingActive: false
       };
     }
 
     if (pose === "move") {
-      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 18);
-      const stride = p < 0.85 ? (Math.floor(p * 4) % 2 === 0 ? 3 : -3) : 0;
-      const squash = p > 0.85 ? 0.12 * ((p - 0.85) / 0.15) : 0;
+      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 14);
+      const stride = p < 0.85 ? (Math.floor(p * 4) % 2 === 0 ? 2 : -2) : 0;
+      const squash = p > 0.85 ? 0.1 * ((p - 0.85) / 0.15) : 0;
       return {
         offsetX: 0,
         offsetY: Math.round(hop),
         scaleX: 1 + squash,
         scaleY: 1 - squash,
-        tiltRad: 0.12 * dir * Math.sin(p * Math.PI),
+        tiltRad: 0.1 * dir * Math.sin(p * Math.PI),
         stridePx: stride,
-        swingAngle: (-0.2 + stride * 0.05) * dir,
+        swingAngle: -0.15 * dir,
         swingActive: false
       };
     }
 
     if (pose === "dash") {
-      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 34);
-      const stride = Math.floor(p * 6) % 2 === 0 ? 4 : -4;
+      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 30);
       return {
         offsetX: 0,
         offsetY: Math.round(hop),
         scaleX: 1.14,
         scaleY: 0.88,
-        tiltRad: 0.24 * dir,
-        stridePx: stride,
-        swingAngle: -0.6 * dir,
+        tiltRad: 0.22 * dir,
+        stridePx: 3,
+        swingAngle: -0.5 * dir,
         swingActive: false
       };
     }
 
     if (pose === "knockback") {
-      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 16);
+      const hop = -Math.sin(p * Math.PI) * (anim.jumpHeight || 14);
       return {
         offsetX: 0,
         offsetY: Math.round(hop),
         scaleX: 0.92,
         scaleY: 1.08,
-        tiltRad: -0.22 * dir * Math.sin(p * Math.PI),
+        tiltRad: -0.2 * dir * Math.sin(p * Math.PI),
         stridePx: 0,
-        swingAngle: -0.3 * dir,
+        swingAngle: -0.25 * dir,
         swingActive: false
       };
     }
 
     if (pose === "attack" || pose === "skill") {
-      const lungeMax = pose === "skill" ? 36 : 30;
+      const lungeMax = pose === "skill" ? 24 : 20;
       if (p < 0.25) {
         const w = p / 0.25;
-        return {
-          offsetX: Math.round(-10 * w * dir),
-          offsetY: 2,
-          scaleX: 0.92,
-          scaleY: 1.08,
-          tiltRad: -0.17 * w * dir,
-          stridePx: 0,
-          swingAngle: (-1.75 * w - 0.2) * dir,
-          swingActive: false
-        };
+        return { offsetX: Math.round(-7 * w * dir), offsetY: 1, scaleX: 0.92, scaleY: 1.08, tiltRad: -0.16 * w * dir, stridePx: 0, swingAngle: (-1.7 * w - 0.2) * dir, swingActive: false };
       }
       if (p < 0.65) {
         const s = (p - 0.25) / 0.4;
         const surge = Math.sin(s * Math.PI * 0.75);
-        return {
-          offsetX: Math.round(lungeMax * surge * dir),
-          offsetY: -Math.round(surge * (anim.jumpHeight || 4)),
-          scaleX: 1.15,
-          scaleY: 0.88,
-          tiltRad: 0.22 * dir,
-          stridePx: 3,
-          swingAngle: (-1.95 + s * 2.75) * dir,
-          swingActive: true
-        };
+        return { offsetX: Math.round(lungeMax * surge * dir), offsetY: -Math.round(surge * 4), scaleX: 1.14, scaleY: 0.88, tiltRad: 0.2 * dir, stridePx: 2, swingAngle: (-1.9 + s * 2.7) * dir, swingActive: true };
       }
       const r = (p - 0.65) / 0.35;
-      return {
-        offsetX: Math.round(lungeMax * 0.7 * (1 - r) * dir),
-        offsetY: 0,
-        scaleX: 1 + 0.08 * (1 - r),
-        scaleY: 1 - 0.06 * (1 - r),
-        tiltRad: 0.1 * (1 - r) * dir,
-        stridePx: 0,
-        swingAngle: (0.8 * (1 - r) - 0.2 * r) * dir,
-        swingActive: false
-      };
+      return { offsetX: Math.round(lungeMax * 0.6 * (1 - r) * dir), offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0.08 * (1 - r) * dir, stridePx: 0, swingAngle: 0.5 * (1 - r) * dir, swingActive: false };
     }
 
     if (pose === "ultimate") {
       if (p < 0.35) {
         const u = p / 0.35;
-        return {
-          offsetX: Math.round(-12 * u * dir),
-          offsetY: Math.round(-28 * u),
-          scaleX: 0.9,
-          scaleY: 1.12,
-          tiltRad: -0.18 * u * dir,
-          stridePx: 0,
-          swingAngle: -2.1 * dir,
-          swingActive: true
-        };
+        return { offsetX: Math.round(-8 * u * dir), offsetY: Math.round(-20 * u), scaleX: 0.9, scaleY: 1.12, tiltRad: -0.16 * u * dir, stridePx: 0, swingAngle: -2.0 * dir, swingActive: true };
       }
       if (p < 0.72) {
         const s = (p - 0.35) / 0.37;
-        return {
-          offsetX: Math.round(40 * Math.sin(s * Math.PI * 0.8) * dir),
-          offsetY: Math.round(-28 * (1 - s)),
-          scaleX: 1.2,
-          scaleY: 0.84,
-          tiltRad: 0.28 * dir,
-          stridePx: 4,
-          swingAngle: (-2.1 + s * 3.0) * dir,
-          swingActive: true
-        };
+        return { offsetX: Math.round(26 * Math.sin(s * Math.PI * 0.8) * dir), offsetY: Math.round(-20 * (1 - s)), scaleX: 1.18, scaleY: 0.84, tiltRad: 0.24 * dir, stridePx: 3, swingAngle: (-2.0 + s * 2.9) * dir, swingActive: true };
       }
-      const r = (p - 0.72) / 0.28;
-      return {
-        offsetX: Math.round(24 * (1 - r) * dir),
-        offsetY: 0,
-        scaleX: 1 + 0.1 * (1 - r),
-        scaleY: 1 - 0.08 * (1 - r),
-        tiltRad: 0.12 * (1 - r) * dir,
-        stridePx: 0,
-        swingAngle: 0.6 * (1 - r) * dir,
-        swingActive: false
-      };
+      return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0, swingActive: false };
     }
 
     if (pose === "guard") {
-      return {
-        offsetX: -2 * dir,
-        offsetY: 5,
-        scaleX: 1.11,
-        scaleY: 0.87,
-        tiltRad: -0.06 * dir,
-        stridePx: 0,
-        swingAngle: -0.1 * dir,
-        swingActive: false
-      };
+      return { offsetX: -2 * dir, offsetY: 3, scaleX: 1.1, scaleY: 0.88, tiltRad: -0.05 * dir, stridePx: 0, swingAngle: -0.1 * dir, swingActive: false };
     }
 
     if (pose === "parry") {
       const snap = Math.sin(p * Math.PI);
-      return {
-        offsetX: Math.round(16 * snap * dir),
-        offsetY: -Math.round(6 * snap),
-        scaleX: 1.1,
-        scaleY: 0.92,
-        tiltRad: 0.18 * snap * dir,
-        stridePx: 2,
-        swingAngle: (0.9 - p * 2.2) * dir,
-        swingActive: true
-      };
+      return { offsetX: Math.round(12 * snap * dir), offsetY: -Math.round(5 * snap), scaleX: 1.1, scaleY: 0.92, tiltRad: 0.16 * snap * dir, stridePx: 2, swingAngle: (0.8 - p * 2.1) * dir, swingActive: true };
     }
 
     if (pose === "hurt") {
       const k = Math.sin(p * Math.PI);
-      return {
-        offsetX: Math.round(-16 * k * dir),
-        offsetY: -Math.round(5 * k),
-        scaleX: 0.88,
-        scaleY: 1.1,
-        tiltRad: -0.2 * k * dir,
-        stridePx: 0,
-        swingAngle: -0.4 * dir,
-        swingActive: false
-      };
+      return { offsetX: Math.round(-12 * k * dir), offsetY: -Math.round(4 * k), scaleX: 0.88, scaleY: 1.1, tiltRad: -0.18 * k * dir, stridePx: 0, swingAngle: -0.35 * dir, swingActive: false };
     }
 
     return { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, tiltRad: 0, stridePx: 0, swingAngle: 0, swingActive: false };
@@ -2599,122 +2890,104 @@
 
   function drawWeaponOverlay(ctx, unitId, pivotX, pivotY, dir, swingAngle, swingActive, clockMs) {
     ctx.save();
-    ctx.translate(pivotX + dir * 14, pivotY + 2);
+    ctx.translate(pivotX + dir * 9, pivotY + 2);
     ctx.rotate(swingAngle);
 
     if (unitId === "otter") {
-      // 산호검
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-3, -28, 8, 28);
+      ctx.fillRect(-2, -18, 5, 18);
       ctx.fillStyle = "#facc15";
-      ctx.fillRect(-5, -4, 12, 4);
+      ctx.fillRect(-4, -3, 9, 3);
       ctx.fillStyle = swingActive ? "#ffffff" : "#38bdf8";
-      ctx.fillRect(-2, -26, 6, 22);
-      ctx.fillStyle = "#e0f2fe";
-      ctx.fillRect(0, -24, 2, 18);
+      ctx.fillRect(-1, -17, 3, 14);
     } else if (unitId === "cat") {
-      // 번개 단검
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-3, -24, 7, 24);
-      ctx.fillStyle = "#4338ca";
-      ctx.fillRect(-4, -3, 9, 4);
+      ctx.fillRect(-2, -16, 5, 16);
       ctx.fillStyle = swingActive ? "#ffffff" : "#facc15";
-      ctx.fillRect(-1, -22, 4, 19);
+      ctx.fillRect(-1, -15, 3, 13);
     } else if (unitId === "slime") {
-      // 프리즘 마력구 (공중 회전)
-      const pulse = Math.sin(clockMs / 150) * 2;
+      const pulse = Math.sin(clockMs / 150) * 1.5;
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(6, -12 + pulse, 12, 12);
+      ctx.fillRect(4, -8 + pulse, 8, 8);
       ctx.fillStyle = swingActive ? "#ffffff" : "#34d399";
-      ctx.fillRect(8, -10 + pulse, 8, 8);
-      ctx.fillStyle = "#a7f3d0";
-      ctx.fillRect(10, -8 + pulse, 4, 4);
+      ctx.fillRect(5, -7 + pulse, 6, 6);
     } else if (unitId === "dragonKnight") {
-      // 화염 용창
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-2, -34, 6, 38);
-      ctx.fillStyle = "#991b1b";
-      ctx.fillRect(-1, -20, 4, 22);
+      ctx.fillRect(-1.5, -22, 4, 24);
       ctx.fillStyle = swingActive ? "#ffffff" : "#fb923c";
-      ctx.fillRect(-3, -32, 8, 12);
+      ctx.fillRect(-2.5, -21, 6, 8);
       ctx.fillStyle = "#facc15";
-      ctx.fillRect(-1, -30, 4, 8);
+      ctx.fillRect(-1, -19, 3, 5);
+    } else if (unitId === "skeleton") {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-1.5, -23, 4, 25);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#38bdf8";
+      ctx.fillRect(-2.5, -22, 6, 8);
+    } else if (unitId === "darkMage") {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-1.5, -20, 4, 22);
+      ctx.fillStyle = "#e879f9";
+      ctx.fillRect(-3, -22, 7, 7);
     } else if (unitId === "goblin") {
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-2, -22, 6, 22);
+      ctx.fillRect(-1.5, -14, 4, 14);
       ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(-1, -20, 4, 15);
-    } else if (unitId === "skeleton") {
-      // 긴 해골 창
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-2, -36, 6, 40);
-      ctx.fillStyle = "#475569";
-      ctx.fillRect(-1, -22, 4, 24);
-      ctx.fillStyle = swingActive ? "#ffffff" : "#38bdf8";
-      ctx.fillRect(-3, -34, 8, 12);
-    } else if (unitId === "bossDragon") {
-      // 용발톱 검기 섬광
-      if (swingActive) {
-        ctx.fillStyle = "#f43f5e";
-        ctx.fillRect(-4, -26, 10, 22);
-        ctx.fillStyle = "#facc15";
-        ctx.fillRect(-1, -24, 4, 18);
-      }
+      ctx.fillRect(-1, -13, 2.5, 10);
     }
-
     ctx.restore();
   }
 
   function drawShieldOverlay(ctx, unitId, centerX, centerY, dir, isHeroBarrier) {
     ctx.save();
-    const sx = centerX + dir * 26;
-    const sy = centerY + 2;
-
+    const sx = centerX + dir * 16;
+    const sy = centerY + 1;
     if (isHeroBarrier) {
-      // 팔각형 시안 에너지 방벽 돔
       ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(centerX + dir * 4, centerY, 40, -Math.PI * 0.45, Math.PI * 0.45, dir < 0);
+      ctx.arc(centerX + dir * 2, centerY, 24, -Math.PI * 0.45, Math.PI * 0.45, dir < 0);
       ctx.stroke();
 
-      // 전방 픽셀 방패
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(sx - 7, sy - 16, 14, 28);
+      ctx.fillRect(sx - 4, sy - 9, 8, 17);
       ctx.fillStyle = unitId === "otter" ? "#facc15" : "#38bdf8";
-      ctx.fillRect(sx - 5, sy - 14, 10, 24);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(sx - 3, sy - 10, 6, 8);
+      ctx.fillRect(sx - 3, sy - 8, 6, 15);
     } else {
-      // 몬스터 방패
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(sx - 6, sy - 14, 12, 24);
+      ctx.fillRect(sx - 4, sy - 8, 8, 15);
       ctx.fillStyle = unitId === "goblin" ? "#78350f" : "#1e40af";
-      ctx.fillRect(sx - 4, sy - 12, 8, 20);
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(sx - 2, sy - 6, 4, 8);
+      ctx.fillRect(sx - 3, sy - 7, 6, 13);
     }
     ctx.restore();
   }
 
-  function drawAnimatedUnit(ctx, spriteId, baseX, groundY, pixelSize, facing, anim, flashWhite, clockMs, reduce, isPaused, opts = {}) {
+  function drawDragonWings(ctx, centerX, centerY, dir, clockMs, reduce) {
+    const flap = reduce ? 0 : Math.sin(clockMs / 150) * 4;
+    const backDir = -dir;
+    ctx.save();
+    ctx.translate(centerX + backDir * 10, centerY - 6);
+    ctx.fillStyle = "#4c1d95";
+    ctx.fillRect(backDir * 4 - 7, -11 + flap, 14, 9);
+    ctx.fillStyle = "#f43f5e";
+    ctx.fillRect(backDir * 8 - 4, -14 + flap * 1.2, 6, 4);
+    ctx.restore();
+  }
+
+  function drawAnimatedUnit(ctx, spriteId, centerX, centerY, pixelSize, facing, anim, flashWhite, clockMs, reduce, isPaused, opts = {}) {
     const tf = computeUnitPoseTransform(anim, spriteId, clockMs, reduce, isPaused);
     const spritePxW = 16 * pixelSize;
     const spritePxH = 16 * pixelSize;
-    const centerX = Math.round(baseX + tf.offsetX);
-    const footY = Math.round(groundY + tf.offsetY);
+    const footY = Math.round(centerY + 18 + tf.offsetY);
+    const cx = Math.round(centerX + tf.offsetX);
 
-    // 발밑 그림자 (공중 도약 시 그림자 축소)
-    const jumpShrink = Math.max(0.45, 1 - Math.abs(tf.offsetY) / 60);
-    const shadowW = Math.round((spriteId === "bossDragon" ? 64 : 54) * jumpShrink);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.48)";
-    ctx.fillRect(Math.round(baseX + tf.offsetX - shadowW / 2), groundY - 5, shadowW, 7);
+    const jumpShrink = Math.max(0.45, 1 - Math.abs(tf.offsetY) / 48);
+    const shadowW = Math.round(spritePxW * 0.78 * jumpShrink);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.5)";
+    ctx.fillRect(Math.round(cx - shadowW / 2), Math.round(centerY + 15), shadowW, 5);
 
     ctx.save();
-    ctx.translate(centerX, footY);
-    if (tf.tiltRad !== 0) {
-      ctx.rotate(tf.tiltRad);
-    }
+    ctx.translate(cx, footY);
+    if (tf.tiltRad !== 0) ctx.rotate(tf.tiltRad);
     ctx.scale(tf.scaleX, tf.scaleY);
 
     if (spriteId === "bossDragon") {
@@ -2724,32 +2997,23 @@
     if (opts.backstabReady) {
       ctx.strokeStyle = "#facc15";
       ctx.lineWidth = 2;
+      ctx.strokeRect(-spritePxW / 2 - 2, -spritePxH - 2, spritePxW + 4, spritePxH + 4);
+    }
+
+    if (opts.phase2Aura) {
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 2.5;
       ctx.strokeRect(-spritePxW / 2 - 3, -spritePxH - 3, spritePxW + 6, spritePxH + 6);
     }
 
-    drawPixelSpriteWithStride(
-      ctx,
-      spriteId,
-      -spritePxW / 2,
-      -spritePxH,
-      pixelSize,
-      facing < 0,
-      flashWhite,
-      tf.stridePx
-    );
+    drawPixelSpriteWithStride(ctx, spriteId, -spritePxW / 2, -spritePxH, pixelSize, facing < 0, flashWhite, tf.stridePx);
 
-    if (opts.dangerAuraColor) {
-      ctx.strokeStyle = opts.dangerAuraColor;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-spritePxW / 2 - 4, -spritePxH - 4, spritePxW + 8, spritePxH + 8);
-    }
-
-    drawWeaponOverlay(ctx, spriteId, 0, -spritePxH * 0.48, facing, tf.swingAngle, tf.swingActive, clockMs);
+    drawWeaponOverlay(ctx, spriteId, 0, -spritePxH * 0.45, facing, tf.swingAngle, tf.swingActive, clockMs);
 
     if (opts.showHeroBarrier) {
-      drawShieldOverlay(ctx, spriteId, 0, -spritePxH * 0.48, facing, true);
+      drawShieldOverlay(ctx, spriteId, 0, -spritePxH * 0.45, facing, true);
     } else if (opts.showEnemyShield) {
-      drawShieldOverlay(ctx, spriteId, 0, -spritePxH * 0.48, facing, false);
+      drawShieldOverlay(ctx, spriteId, 0, -spritePxH * 0.45, facing, false);
     }
 
     ctx.restore();
@@ -2757,18 +3021,13 @@
     if (opts.stunned && !reduce) {
       for (let i = 0; i < 2; i += 1) {
         const ang = clockMs / 180 + i * Math.PI;
-        const sx = Math.round(centerX + Math.cos(ang) * 20);
-        const sy = Math.round(footY - spritePxH - 12 + Math.sin(ang) * 4);
+        const sx = Math.round(cx + Math.cos(ang) * 14);
+        const sy = Math.round(footY - spritePxH - 7 + Math.sin(ang) * 3);
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(sx - 4, sy - 4, 8, 8);
-        ctx.fillStyle = "#facc15";
         ctx.fillRect(sx - 3, sy - 3, 6, 6);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
       }
-    } else if (opts.stunned) {
-      ctx.fillStyle = "#facc15";
-      ctx.font = "800 12px Pretendard, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("★ 기절! ★", centerX, footY - spritePxH - 8);
     }
   }
 
@@ -2776,9 +3035,8 @@
     const ctx = battleCtx;
     const W = BOARD_GEOM.canvasW;
     const H = BOARD_GEOM.canvasH;
-    const wave = getCurrentWave();
+    const stage = getCurrentStage();
     const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
-    const pattern = getCurrentPattern();
     const reduce = persisted.settings.reduceMotion;
     const isPaused = match.phase === "PAUSED";
 
@@ -2791,127 +3049,165 @@
       ctx.translate(Math.round(dx), Math.round(dy));
     }
 
-    // 배경 하늘 및 던전 벽
-    ctx.fillStyle = wave.skyTop;
-    ctx.fillRect(0, 0, W, 118);
-    ctx.fillStyle = wave.skyBottom;
-    ctx.fillRect(0, 118, W, 80);
+    // 배경 벽 및 스테이지 배너
+    ctx.fillStyle = stage.skyTop;
+    ctx.fillRect(0, 0, W, 64);
+    ctx.fillStyle = stage.skyBottom;
+    ctx.fillRect(0, 64, W, H - 64);
 
     if (!reduce && visual.screenFlashMs > 0) {
-      ctx.fillStyle = "rgba(250, 204, 21, 0.25)";
+      ctx.fillStyle = "rgba(250, 204, 21, 0.24)";
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 좌우 양끝 벽 경계 기둥
-    [16, W - 36].forEach((wx) => {
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(wx - 2, 24, 24, 174);
-      ctx.fillStyle = "#475569";
-      ctx.fillRect(wx, 26, 20, 170);
-      ctx.fillStyle = "#64748b";
-      ctx.fillRect(wx + 3, 26, 5, 170);
-    });
+    // 좌측 영웅 HUD 바 (상단 58px 영역)
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillRect(19, 8, 232, 48);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(19.5, 8.5, 231, 47);
 
-    // 배경 기둥 & 횃불
-    [152, 314, 466, 628].forEach((px) => {
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(px - 2, 22, 18, 176);
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(px, 24, 14, 174);
-      const flicker = !reduce && match.phase === "PLAYING" ? Math.floor(visual.animClockMs / 170) % 2 : 0;
-      ctx.fillStyle = "#78350f";
-      ctx.fillRect(px + 4, 72, 6, 12);
-      ctx.fillStyle = wave.accentTorch;
-      ctx.fillRect(px + 2, 59 - flicker * 2, 10, 13 + flicker * 2);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 12px Pretendard, sans-serif";
+    ctx.fillText(`${hero.name} (${match.heroR + 1}행 ${match.heroC + 1}열)`, 27, 24);
+    ctx.fillStyle = "#fde047";
+    ctx.textAlign = "right";
+    ctx.font = "700 11px Pretendard, sans-serif";
+    ctx.fillText(`MP ${match.heroMp}/${GAME_CONFIG.maxMp}`, 243, 24);
+    drawHpBar(ctx, 27, 30, 216, 9, visual.displayHeroHp, visual.lagHeroHp, match.heroMaxHp, "#22c55e");
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 10.5px Pretendard, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`HP ${visual.displayHeroHp} / ${match.heroMaxHp}`, 28, 51);
+
+    // 중앙 스테이지 배너
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillRect(265, 10, 250, 24);
+    ctx.strokeStyle = "#94a3b8";
+    ctx.strokeRect(265.5, 10.5, 249, 23);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 11.5px Pretendard, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`STAGE ${stage.stageNumber}/5 · ${stage.name}`, 390, 26);
+
+    // 특수 타일 범례 안내
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "700 10.5px Pretendard, sans-serif";
+    ctx.fillText("🔺가시함정(+15)  💚치유의샘(+6HP)  ⚡마력증폭(+25%)", 390, 50);
+
+    // 우측 최우선 타겟 적 상태 HUD
+    const primary = findPrimaryTarget(false);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillRect(529, 8, 232, 48);
+    ctx.strokeStyle = primary && primary.phase2 ? "#f43f5e" : "#cbd5e1";
+    ctx.strokeRect(529.5, 8.5, 231, 47);
+
+    if (primary) {
+      const pPat = getEnemyPatternObj(primary);
+      const pDmg = getScaledPatternDmg(pPat);
+      const pEv = visual.enemyVisuals.get(primary.uid);
+      const pHp = pEv ? pEv.displayHp : primary.hp;
+      const pLag = pEv ? pEv.lagHp : primary.hp;
+      ctx.textAlign = "left";
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(px + 5, 63, 4, 5);
-    });
+      ctx.font = "800 12px Pretendard, sans-serif";
+      ctx.fillText(`${primary.name}${primary.phase2 ? " [각성]" : ""}`, 537, 24, 145);
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "right";
+      ctx.font = "700 10.5px Pretendard, sans-serif";
+      ctx.fillText(`HP ${pHp}/${primary.maxHp}`, 753, 24);
+      drawHpBar(ctx, 537, 30, 216, 8, pHp, pLag, primary.maxHp, "#ef4444");
+      ctx.fillStyle = "#fde047";
+      ctx.textAlign = "left";
+      ctx.font = "700 10.5px Pretendard, sans-serif";
+      ctx.fillText(pDmg > 0 ? `예고: ${pPat.label} (${pDmg})` : `예고: ${pPat.label}`, 537, 51, 216);
+    } else {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 12px Pretendard, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("스테이지 적 처치 완료!", 645, 36);
+    }
 
-    // 바닥 베이스
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(0, BOARD_GEOM.floorY - 4, W, 80);
-    ctx.fillStyle = wave.floorMain;
-    ctx.fillRect(0, BOARD_GEOM.floorY, W, 76);
-
-    // 7칸 횡스크롤 타일 렌더링 + 위험 타일 예고(⚠)
+    // 5×12 2D 타일 그리드 렌더링
+    const dangerSet = getAllDangerSet();
     const pulseOn = !reduce && Math.floor(visual.animClockMs / 240) % 2 === 0;
-    for (let t = 0; t < GAME_CONFIG.tileCount; t += 1) {
-      const tx = BOARD_GEOM.startX + t * (BOARD_GEOM.tileW + BOARD_GEOM.gap);
-      const ty = BOARD_GEOM.floorY + 6;
-      const isDanger = match.dangerTiles.includes(t);
-      const isHeroHere = match.heroTile === t;
-      const isEnemyHere = match.enemyTile === t;
 
-      ctx.fillStyle = isDanger ? (pulseOn ? "#991b1b" : "#7f1d1d") : t % 2 === 0 ? wave.floorSub : "#1e293b";
-      ctx.fillRect(tx, ty, BOARD_GEOM.tileW, BOARD_GEOM.tileH);
+    for (let r = 0; r < GAME_CONFIG.gridRows; r += 1) {
+      for (let c = 0; c < GAME_CONFIG.gridCols; c += 1) {
+        const tx = BOARD_GEOM.startX + c * (BOARD_GEOM.cellW + BOARD_GEOM.gap);
+        const ty = BOARD_GEOM.gridTopY + r * (BOARD_GEOM.cellH + BOARD_GEOM.gap);
+        const isDanger = dangerSet.has(cellKey(r, c));
+        const isHeroHere = match.heroR === r && match.heroC === c;
+        const enemyHere = getEnemyAt(r, c);
+        const sp = getSpecialTileAt(r, c);
 
-      ctx.strokeStyle = isDanger
-        ? "#f87171"
-        : isHeroHere
-        ? "#38bdf8"
-        : isEnemyHere
-        ? "#fbbf24"
-        : "#64748b";
-      ctx.lineWidth = isDanger || isHeroHere || isEnemyHere ? 2.5 : 1;
-      ctx.strokeRect(tx + 0.5, ty + 0.5, BOARD_GEOM.tileW - 1, BOARD_GEOM.tileH - 1);
+        let bg = (r + c) % 2 === 0 ? stage.floorMain : stage.floorSub;
+        if (sp) {
+          if (sp.type === "heal") bg = "#064e3b";
+          else if (sp.type === "power") bg = "#1e3a8a";
+          else if (sp.type === "spike") bg = "#451a03";
+        }
+        if (isDanger) {
+          bg = pulseOn ? "#991b1b" : "#7f1d1d";
+        }
 
-      if (isDanger) {
-        ctx.fillStyle = "rgba(248, 113, 113, 0.25)";
-        ctx.fillRect(tx + 4, ty + 4, BOARD_GEOM.tileW - 8, 8);
-        ctx.fillStyle = "#fecaca";
-        ctx.font = "800 11px Pretendard, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("⚠ 위험", tx + BOARD_GEOM.tileW / 2, ty + 24);
-      } else {
-        ctx.fillStyle = "#cbd5e1";
-        ctx.font = "700 10.5px Pretendard, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(`${t + 1}`, tx + BOARD_GEOM.tileW / 2, ty + 23);
+        ctx.fillStyle = bg;
+        ctx.fillRect(tx, ty, BOARD_GEOM.cellW, BOARD_GEOM.cellH);
+
+        ctx.strokeStyle = isDanger
+          ? "#f87171"
+          : isHeroHere
+          ? "#38bdf8"
+          : enemyHere
+          ? "#fbbf24"
+          : sp
+          ? "#cbd5e1"
+          : "#475569";
+        ctx.lineWidth = isDanger || isHeroHere || enemyHere ? 2 : 1;
+        ctx.strokeRect(tx + 0.5, ty + 0.5, BOARD_GEOM.cellW - 1, BOARD_GEOM.cellH - 1);
+
+        // 특수 타일 아이콘
+        if (sp) {
+          ctx.font = "800 10px Pretendard, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillStyle = sp.type === "heal" ? "#6ee7b7" : sp.type === "power" ? "#93c5fd" : "#fdba74";
+          ctx.fillText(sp.type === "heal" ? "💚샘" : sp.type === "power" ? "⚡증폭" : "🔺가시", tx + 3, ty + 12);
+        }
+        if (isDanger && !isHeroHere && !enemyHere) {
+          ctx.fillStyle = "rgba(254, 202, 202, 0.9)";
+          ctx.font = "800 10.5px Pretendard, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("⚠ 위험", tx + BOARD_GEOM.cellW / 2, ty + BOARD_GEOM.cellH - 6);
+        }
       }
     }
 
-    // 상단 중앙 스테이지 배너
-    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-    ctx.fillRect(285, 10, 210, 24);
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(285.5, 10.5, 209, 23);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "700 11.5px Pretendard, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`WAVE ${wave.waveNumber}/3 · ${wave.stageName}`, 390, 26);
-
-    // 교차 대시 잔상 렌더링
+    // 교차 대시 잔상
     if (!reduce) {
       visual.afterimages.forEach((ai) => {
         ctx.save();
         ctx.globalAlpha = Math.max(0.1, (ai.lifeMs / ai.maxLifeMs) * 0.45);
-        drawPixelSpriteWithStride(ctx, ai.spriteId, ai.x, ai.y, 4.5, ai.facing < 0, false, 0);
+        drawPixelSpriteWithStride(ctx, ai.spriteId, ai.x, ai.y, 2.3, ai.facing < 0, false, 0);
         ctx.restore();
       });
     }
 
-    // reduceMotion 활성화 시 좌표·표시 HP 즉시 동기화
     if (reduce) {
-      visual.heroVisualX = getTileCenterX(match.heroTile);
-      visual.enemyVisualX = getTileCenterX(match.enemyTile);
+      const hp = getCellCenter(match.heroR, match.heroC);
+      visual.heroVisualPos = { x: hp.x, y: hp.y };
       visual.displayHeroHp = match.heroHp;
       visual.lagHeroHp = match.heroHp;
-      visual.displayEnemyHp = match.enemyHp;
-      visual.lagEnemyHp = match.enemyHp;
+      syncEnemyVisualMap(false);
     }
 
-    const activeEnemySprite = visual.enemySpriteIdOverride || wave.id;
-    const activeEnemyScale = activeEnemySprite === "bossDragon" ? 5 : 4.5;
-    const activeEnemyMaxHp = visual.displayEnemyMaxHp || match.enemyMaxHp;
-
-    // 영웅 다중 포즈 & 무기·방패 렌더링
+    // 영웅 2D 유닛 렌더링
     drawAnimatedUnit(
       ctx,
       hero.id,
-      visual.heroVisualX,
-      BOARD_GEOM.floorY - 4,
-      4.5,
+      visual.heroVisualPos.x,
+      visual.heroVisualPos.y,
+      2.3,
       match.heroFacing,
       visual.heroAnim,
       !reduce && visual.heroHitFlashMs > 0,
@@ -2924,47 +3220,52 @@
       }
     );
 
-    // 적 다중 포즈 & 무기·방패·기절 별 렌더링
-    if (visual.displayEnemyHp > 0 || match.enemyHp > 0 || match.phase === "READY") {
-      const auraColor =
-        pattern.type === "charge"
-          ? "#facc15"
-          : pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor
-          ? "#f43f5e"
-          : null;
+    // 다수 생존 적 2D 유닛 + 미니 HP 바 렌더링
+    getAliveEnemies().forEach((e) => {
+      const ev = visual.enemyVisuals.get(e.uid);
+      const ex = ev ? ev.x : getCellCenter(e.r, e.c).x;
+      const ey = ev ? ev.y : getCellCenter(e.r, e.c).y;
+      const pat = getEnemyPatternObj(e);
+      const scale = e.isBoss ? 2.55 : 2.25;
 
       drawAnimatedUnit(
         ctx,
-        activeEnemySprite,
-        visual.enemyVisualX,
-        BOARD_GEOM.floorY - 4,
-        activeEnemyScale,
-        match.enemyFacing,
-        visual.enemyAnim,
-        !reduce && visual.enemyHitFlashMs > 0,
+        e.id,
+        ex,
+        ey,
+        scale,
+        e.facing,
+        ev ? ev.anim : createUnitAnimState("idle", e.facing),
+        !reduce && ev && ev.hitFlashMs > 0,
         visual.animClockMs,
         reduce,
         isPaused,
         {
-          dangerAuraColor: auraColor,
-          showEnemyShield: pattern.type === "guard" || visual.enemyAnim.pose === "guard",
-          stunned: match.enemyStunned
+          phase2Aura: e.phase2,
+          showEnemyShield: pat.type === "guard" || (ev && ev.anim.pose === "guard"),
+          stunned: e.stunned
         }
       );
-    }
 
-    // 브레스 빔, 낙하 메테오, 투사체, 검기 호, 충격파, 스파크, 데미지 팝업 렌더링
+      const eHp = ev ? ev.displayHp : e.hp;
+      const eLag = ev ? ev.lagHp : e.hp;
+      drawHpBar(ctx, Math.round(ex - 22), Math.round(ey - 22), 44, 4, eHp, eLag, e.maxHp, e.phase2 ? "#f43f5e" : "#ef4444");
+    });
+
+    // 빔, 메테오, 투사체, 검기 호, 충격파, 스파크, 데미지 팝업
     if (!reduce) {
       visual.breathBeams.forEach((bm) => {
-        const alpha = Math.max(0.15, bm.lifeMs / bm.maxLifeMs);
-        const minX = Math.min(bm.fromX, bm.toX);
-        const spanW = Math.max(40, Math.abs(bm.toX - bm.fromX));
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = bm.color;
-        ctx.fillRect(Math.round(minX), bm.y - 12, Math.round(spanW), 24);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(Math.round(minX), bm.y - 4, Math.round(spanW), 8);
+        ctx.globalAlpha = Math.max(0.15, bm.lifeMs / bm.maxLifeMs);
+        ctx.strokeStyle = bm.color;
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(bm.fromX, bm.fromY);
+        ctx.lineTo(bm.toX, bm.toY);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 5;
+        ctx.stroke();
         ctx.restore();
       });
 
@@ -2972,22 +3273,21 @@
         const prog = 1 - mt.lifeMs / mt.maxLifeMs;
         const my = mt.startY + (mt.endY - mt.startY) * prog;
         ctx.fillStyle = "#facc15";
-        ctx.fillRect(Math.round(mt.targetX - 6), Math.round(my - 26), 12, 20);
+        ctx.fillRect(Math.round(mt.targetX - 5), Math.round(my - 20), 10, 14);
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(Math.round(mt.targetX - 11), Math.round(my - 11), 22, 22);
-        ctx.fillStyle = mt.color;
         ctx.fillRect(Math.round(mt.targetX - 8), Math.round(my - 8), 16, 16);
+        ctx.fillStyle = mt.color;
+        ctx.fillRect(Math.round(mt.targetX - 6), Math.round(my - 6), 12, 12);
       });
 
       visual.projectiles.forEach((pr) => {
         const t = 1 - pr.lifeMs / pr.maxLifeMs;
         const cx = pr.fromX + (pr.toX - pr.fromX) * t;
+        const cy = pr.fromY + (pr.toY - pr.fromY) * t;
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(Math.round(cx - pr.size / 2 - 2), Math.round(pr.y - pr.size / 2 - 2), pr.size + 4, pr.size + 4);
+        ctx.fillRect(Math.round(cx - pr.size / 2 - 1), Math.round(cy - pr.size / 2 - 1), pr.size + 2, pr.size + 2);
         ctx.fillStyle = pr.color;
-        ctx.fillRect(Math.round(cx - pr.size / 2), Math.round(pr.y - pr.size / 2), pr.size, pr.size);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(Math.round(cx - 3), Math.round(pr.y - 3), 6, 6);
+        ctx.fillRect(Math.round(cx - pr.size / 2), Math.round(cy - pr.size / 2), pr.size, pr.size);
       });
 
       visual.slashArcs.forEach((sa) => {
@@ -2995,15 +3295,11 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0.15, sa.lifeMs / sa.maxLifeMs);
         ctx.strokeStyle = sa.color;
-        ctx.lineWidth = 7 - prog * 4;
+        ctx.lineWidth = 6 - prog * 3;
         ctx.beginPath();
-        if (sa.dir >= 0) {
-          ctx.arc(sa.x, sa.y, sa.radius, -Math.PI * 0.45, Math.PI * 0.45);
-        } else {
-          ctx.arc(sa.x, sa.y, sa.radius, Math.PI * 0.55, Math.PI * 1.45);
-        }
+        if (sa.dir >= 0) ctx.arc(sa.x, sa.y, sa.radius, -Math.PI * 0.45, Math.PI * 0.45);
+        else ctx.arc(sa.x, sa.y, sa.radius, Math.PI * 0.55, Math.PI * 1.45);
         ctx.stroke();
-
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 2;
         ctx.stroke();
@@ -3015,9 +3311,9 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0.1, sw.lifeMs / sw.maxLifeMs);
         ctx.strokeStyle = sw.color;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(sw.x, sw.y, 12 + prog * sw.maxRadius, 0, Math.PI * 2);
+        ctx.arc(sw.x, sw.y, 10 + prog * sw.maxRadius, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       });
@@ -3028,7 +3324,7 @@
       });
 
       visual.floatingTexts.forEach((ft) => {
-        ctx.font = ft.big ? "800 16px Pretendard, sans-serif" : "800 13.5px Pretendard, sans-serif";
+        ctx.font = ft.big ? "800 14.5px Pretendard, sans-serif" : "800 12.5px Pretendard, sans-serif";
         ctx.textAlign = "center";
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#0f172a";
@@ -3038,62 +3334,11 @@
       });
     }
 
-    // 좌측 영웅 상태 HUD 카드 (지연 감소 HP바 포함)
-    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-    ctx.fillRect(18, 12, 224, 58);
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(18.5, 12.5, 223, 57);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 13px Pretendard, sans-serif";
-    ctx.fillText(`${hero.name} (${match.heroTile + 1}칸)`, 28, 31);
-
-    ctx.fillStyle = "#fde047";
-    ctx.font = "700 11.5px Pretendard, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`MP ${match.heroMp}/${GAME_CONFIG.maxMp}`, 232, 31);
-
-    drawHpBar(ctx, 28, 39, 204, 11, visual.displayHeroHp, visual.lagHeroHp, match.heroMaxHp, "#22c55e");
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "700 11px Pretendard, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`HP ${visual.displayHeroHp} / ${match.heroMaxHp}`, 30, 63);
-
-    // 우측 몬스터 상태 & 예고(Intent) 카드
-    const scaledDmg = getScaledPatternDmg(pattern);
-    const intentText = scaledDmg > 0 ? `${pattern.label} (${scaledDmg})` : pattern.label;
-
-    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-    ctx.fillRect(522, 12, 240, 68);
-    ctx.strokeStyle = pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor ? "#fb7185" : "#cbd5e1";
-    ctx.strokeRect(522.5, 12.5, 239, 67);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 13px Pretendard, sans-serif";
-    ctx.fillText(`${wave.name} (${match.enemyTile + 1}칸)`, 532, 30, 152);
-
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "700 11px Pretendard, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`HP ${visual.displayEnemyHp}/${activeEnemyMaxHp}`, 752, 30);
-
-    drawHpBar(ctx, 532, 37, 220, 10, visual.displayEnemyHp, visual.lagEnemyHp, activeEnemyMaxHp, "#ef4444");
-
-    ctx.fillStyle = pattern.type === "heavy" || pattern.type === "breath" || pattern.isMeteor ? "#ffe4e6" : "#fef9c3";
-    ctx.fillRect(532, 53, 220, 20);
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "800 11px Pretendard, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(intentText, 537, 67, 210);
-
     ctx.restore();
   }
 
   /* =========================================================================
-   * 13. 메인 게임 루프 (단일 rAF · dt 상한 클램프 · 포커스/일시정지 시 모션 동결)
+   * 13. 메인 게임 루프 (단일 rAF · dt 클램프 · 일시정지/포커스 동결)
    * ========================================================================= */
   let lastFrameTimestamp = performance.now();
 
@@ -3101,28 +3346,21 @@
     for (let i = list.length - 1; i >= 0; i -= 1) {
       const item = list[i];
       item.lifeMs -= dt;
-      if (item.lifeMs <= 0) {
-        list.splice(i, 1);
-      } else if (onUpdate) {
-        onUpdate(item);
-      }
+      if (item.lifeMs <= 0) list.splice(i, 1);
+      else if (onUpdate) onUpdate(item);
     }
   }
 
-  function advanceUnitClip(anim, dt, setVisualX) {
-    if (anim.pose === "idle") {
-      return;
-    }
+  function advanceUnitClip(anim, dt, setPos) {
+    if (anim.pose === "idle") return;
     anim.elapsedMs += dt;
-    if (anim.durationMs > 0 && anim.fromX !== anim.toX) {
+    if (anim.durationMs > 0 && (anim.fromX !== anim.toX || anim.fromY !== anim.toY)) {
       const p = Math.max(0, Math.min(1, anim.elapsedMs / anim.durationMs));
       const ease = 1 - Math.pow(1 - p, 2);
-      setVisualX(anim.fromX + (anim.toX - anim.fromX) * ease);
+      setPos(anim.fromX + (anim.toX - anim.fromX) * ease, anim.fromY + (anim.toY - anim.fromY) * ease);
     }
     if (anim.elapsedMs >= anim.durationMs) {
-      if (anim.toX) {
-        setVisualX(anim.toX);
-      }
+      if (anim.toX || anim.toY) setPos(anim.toX, anim.toY);
       anim.pose = "idle";
       anim.elapsedMs = 0;
       anim.durationMs = 0;
@@ -3137,19 +3375,14 @@
     if (match.phase === "PLAYING" && match.windowFocused) {
       match.elapsedMs += dt;
       match.turnRemainingMs -= dt;
-
-      if (match.turnRemainingMs <= 0) {
-        handleTurnTimeout();
-      } else {
-        updateTimerDOM();
-      }
+      if (match.turnRemainingMs <= 0) handleTurnTimeout();
+      else updateTimerDOM();
     }
 
     const canAnimate = !persisted.settings.reduceMotion && match.phase !== "PAUSED" && match.windowFocused;
     if (canAnimate) {
       visual.animClockMs = (visual.animClockMs + dt) % 600000;
 
-      // 예약된 2박자 타임라인 이벤트 진행
       for (let i = visual.scheduledEvents.length - 1; i >= 0; i -= 1) {
         visual.scheduledEvents[i].delayMs -= dt;
         if (visual.scheduledEvents[i].delayMs <= 0) {
@@ -3158,36 +3391,34 @@
         }
       }
 
-      advanceUnitClip(visual.heroAnim, dt, (x) => {
-        visual.heroVisualX = x;
+      advanceUnitClip(visual.heroAnim, dt, (x, y) => {
+        visual.heroVisualPos.x = x;
+        visual.heroVisualPos.y = y;
       });
-      advanceUnitClip(visual.enemyAnim, dt, (x) => {
-        visual.enemyVisualX = x;
-      });
-
-      // 클립 비활성 시에도 목표 타일 위치로 부드럽게 수렴
       if (visual.heroAnim.pose === "idle") {
-        visual.heroVisualX += (getTileCenterX(match.heroTile) - visual.heroVisualX) * Math.min(1, dt * 0.025);
-      }
-      if (visual.enemyAnim.pose === "idle" && !visual.enemySpriteIdOverride) {
-        visual.enemyVisualX += (getTileCenterX(match.enemyTile) - visual.enemyVisualX) * Math.min(1, dt * 0.025);
+        const hp = getCellCenter(match.heroR, match.heroC);
+        const alpha = Math.min(1, dt * 0.025);
+        visual.heroVisualPos.x += (hp.x - visual.heroVisualPos.x) * alpha;
+        visual.heroVisualPos.y += (hp.y - visual.heroVisualPos.y) * alpha;
       }
 
-      // 지연 HP 잔여 바 부드러운 감소
-      const hpLagSpeed = dt * 0.065;
+      visual.enemyVisuals.forEach((ev) => {
+        advanceUnitClip(ev.anim, dt, (x, y) => {
+          ev.x = x;
+          ev.y = y;
+        });
+        ev.hitFlashMs = Math.max(0, ev.hitFlashMs - dt);
+        if (ev.lagHp > ev.displayHp) ev.lagHp = Math.max(ev.displayHp, ev.lagHp - dt * 0.065);
+        else ev.lagHp = ev.displayHp;
+      });
+
       if (visual.lagHeroHp > visual.displayHeroHp) {
-        visual.lagHeroHp = Math.max(visual.displayHeroHp, visual.lagHeroHp - hpLagSpeed);
+        visual.lagHeroHp = Math.max(visual.displayHeroHp, visual.lagHeroHp - dt * 0.065);
       } else {
         visual.lagHeroHp = visual.displayHeroHp;
       }
-      if (visual.lagEnemyHp > visual.displayEnemyHp) {
-        visual.lagEnemyHp = Math.max(visual.displayEnemyHp, visual.lagEnemyHp - hpLagSpeed);
-      } else {
-        visual.lagEnemyHp = visual.displayEnemyHp;
-      }
 
       visual.heroHitFlashMs = Math.max(0, visual.heroHitFlashMs - dt);
-      visual.enemyHitFlashMs = Math.max(0, visual.enemyHitFlashMs - dt);
       visual.heroGuardMs = Math.max(0, visual.heroGuardMs - dt);
       visual.screenFlashMs = Math.max(0, visual.screenFlashMs - dt);
       visual.shakeMs = Math.max(0, visual.shakeMs - dt);
@@ -3204,9 +3435,8 @@
         p.y += (p.vy * dt) / 1000;
         p.vy += (240 * dt) / 1000;
       });
-
       decayVisualList(visual.floatingTexts, dt, (ft) => {
-        ft.y -= (28 * dt) / 1000;
+        ft.y -= (26 * dt) / 1000;
       });
     }
 
@@ -3219,13 +3449,12 @@
    * ========================================================================= */
   function bindEventsOnce() {
     dom.btnOverlayPrimary.addEventListener("click", () => {
-      if (match.phase === "PAUSED") {
-        togglePause();
-      } else {
-        startNewGame();
-      }
+      if (match.phase === "PAUSED") togglePause();
+      else startNewGame();
     });
 
+    dom.cmdUp.addEventListener("click", () => executePlayerAction("moveUp"));
+    dom.cmdDown.addEventListener("click", () => executePlayerAction("moveDown"));
     dom.cmdLeft.addEventListener("click", () => executePlayerAction("moveLeft"));
     dom.cmdRight.addEventListener("click", () => executePlayerAction("moveRight"));
     dom.cmdAttack.addEventListener("click", () => executePlayerAction("attack"));
@@ -3254,14 +3483,36 @@
     dom.btnResetStorage.addEventListener("click", resetPersistedStorage);
 
     window.addEventListener("keydown", (e) => {
-      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) {
-        return;
-      }
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
 
       const key = e.key;
       const lower = key.toLowerCase();
 
-      if (key === "ArrowLeft" || lower === "a") {
+      if (match.phase === "REWARD") {
+        if (key === "1") {
+          e.preventDefault();
+          chooseRelic(0);
+          return;
+        }
+        if (key === "2") {
+          e.preventDefault();
+          chooseRelic(1);
+          return;
+        }
+        if (key === "3") {
+          e.preventDefault();
+          chooseRelic(2);
+          return;
+        }
+      }
+
+      if (key === "ArrowUp" || lower === "w") {
+        e.preventDefault();
+        executePlayerAction("moveUp");
+      } else if (key === "ArrowDown" || lower === "s") {
+        e.preventDefault();
+        executePlayerAction("moveDown");
+      } else if (key === "ArrowLeft" || lower === "a") {
         e.preventDefault();
         executePlayerAction("moveLeft");
       } else if (key === "ArrowRight" || lower === "d") {
@@ -3281,9 +3532,7 @@
         executePlayerAction("ultimate");
       } else if (key === " ") {
         const activeTag = document.activeElement ? document.activeElement.tagName : "";
-        if (activeTag === "BUTTON" || activeTag === "A") {
-          return;
-        }
+        if (activeTag === "BUTTON" || activeTag === "A") return;
         e.preventDefault();
         executePlayerAction("attack");
       } else if (lower === "p") {
@@ -3297,9 +3546,7 @@
         toggleMute();
       } else if (key === "Enter") {
         const activeTag = document.activeElement ? document.activeElement.tagName : "";
-        if (activeTag === "BUTTON" || activeTag === "A") {
-          return;
-        }
+        if (activeTag === "BUTTON" || activeTag === "A") return;
         if (match.phase === "READY" || match.phase === "VICTORY" || match.phase === "DEFEAT") {
           e.preventDefault();
           startNewGame();
@@ -3310,28 +3557,19 @@
       }
     });
 
-    window.addEventListener("resize", () => {
-      renderBattleStage();
-    });
-
+    window.addEventListener("resize", () => renderBattleStage());
     window.addEventListener("blur", () => {
       match.windowFocused = false;
       syncAllUI();
     });
-
     window.addEventListener("focus", () => {
       match.windowFocused = true;
       lastFrameTimestamp = performance.now();
       syncAllUI();
     });
-
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        match.windowFocused = false;
-      } else {
-        match.windowFocused = true;
-        lastFrameTimestamp = performance.now();
-      }
+      match.windowFocused = !document.hidden;
+      if (!document.hidden) lastFrameTimestamp = performance.now();
       syncAllUI();
     });
   }
@@ -3342,6 +3580,7 @@
   function init() {
     buildHeroRosterCards();
     renderHeaderMascot();
+    syncEnemyVisualMap(true);
     bindEventsOnce();
     syncAllUI();
     lastFrameTimestamp = performance.now();
