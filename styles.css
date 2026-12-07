@@ -312,6 +312,27 @@ canvas {
   white-space: nowrap;
 }
 
+.command-chain-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  font-size: 10.4px;
+  font-weight: 800;
+  background: #ffffff;
+  color: var(--ink-brand-dark);
+  border: 1px solid #93c5fd;
+  white-space: nowrap;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-chain-pill.is-primed {
+  background: #fef08a;
+  color: var(--ink-primary);
+  border: 1.5px solid var(--border-pixel);
+}
+
 .relic-mini-list {
   font-size: 10.8px;
   font-weight: 700;
@@ -936,19 +957,64 @@ canvas {
   font-weight: 600;
 }
 
+.cmd-btn.combo-primed {
+  background: #fef9c3;
+  border-color: #b45309;
+  box-shadow: 2px 2px 0 var(--border-pixel);
+}
+
+.cmd-btn.combo-primed .cmd-badge {
+  background: #78350f;
+  color: #ffffff;
+  border-color: var(--border-pixel);
+}
+
+.cmd-btn.combo-primed .cmd-desc {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.combo-guide-box {
+  padding: 3px 6px;
+  background: #faf5ff;
+  border: 1px solid #d8b4fe;
+}
+
+.combo-recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5px 6px;
+  font-size: 10px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.combo-recipe-grid small {
+  font-size: 9.8px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.combo-note-cell {
+  font-size: 9.8px;
+  font-weight: 600;
+  color: var(--ink-brand-dark);
+}
+
 /* 우측 사이드 컬럼 */
 .side-column {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
 .info-card {
-  padding: 8px 11px;
+  padding: 6px 10px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .info-card:last-child {
@@ -984,11 +1050,12 @@ canvas {
 
 .rule-list {
   margin: 0;
-  padding-left: 16px;
+  padding-left: 15px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-size: 11.8px;
+  gap: 2.5px;
+  font-size: 11px;
+  line-height: 1.3;
   color: var(--ink-secondary);
 }
 
@@ -1014,14 +1081,14 @@ canvas {
 }
 
 .controls-summary {
-  padding: 6px 8px;
+  padding: 4px 7px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
 }
 
 .mini-heading {
-  margin: 0 0 3px;
-  font-size: 11.2px;
+  margin: 0 0 2px;
+  font-size: 10.8px;
   font-weight: 800;
   color: var(--ink-primary);
 }
@@ -1029,8 +1096,8 @@ canvas {
 .key-row {
   display: flex;
   flex-direction: column;
-  gap: 2.5px;
-  font-size: 11.2px;
+  gap: 1.5px;
+  font-size: 10.6px;
   color: var(--ink-secondary);
 }
 
@@ -1072,11 +1139,11 @@ kbd {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
 }
 
 .stat-box {
-  padding: 6px 8px;
+  padding: 4px 7px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   display: flex;
@@ -1085,12 +1152,12 @@ kbd {
 }
 
 .stat-label {
-  font-size: 10.8px;
+  font-size: 10.2px;
   color: var(--ink-secondary);
 }
 
 .stat-value {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;

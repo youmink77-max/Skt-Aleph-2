@@ -993,6 +993,12 @@
           playSweep(980, 170, 0.34, 0.24, "sawtooth", 0.75);
           playNoiseHit(0.32, 0.22, 850, 0.72);
           break;
+        case "comboArt":
+          playSweep(440, 880, 0, 0.08, "square", 0.6);
+          playSweep(660, 1175, 0.06, 0.1, "triangle", 0.65);
+          playSweep(880, 210, 0.14, 0.16, "sawtooth", 0.7);
+          playNoiseHit(0.13, 0.14, 1100, 0.62);
+          break;
         case "enemyHit":
           playSweep(210, 95, 0, 0.1, "sawtooth", 0.58);
           playNoiseHit(0, 0.08, 700, 0.52);
@@ -1118,6 +1124,140 @@
     });
   }
 
+  const COMBO_ARTS = [
+    {
+      id: "mirageCyclone",
+      name: "질풍 선풍격",
+      recipeText: "→ ← X",
+      len: 3,
+      endAction: "skill",
+      color: "#2dd4bf",
+      accent: "#38bdf8",
+      dmgMult: 1.32,
+      knockSteps: 2,
+      scoreBonus: 110,
+      match(buf) {
+        if (buf.length < 3) return false;
+        const a = buf[buf.length - 3];
+        const b = buf[buf.length - 2];
+        const c = buf[buf.length - 1];
+        return c === "skill" && ((a === "moveRight" && b === "moveLeft") || (a === "moveLeft" && b === "moveRight"));
+      }
+    },
+    {
+      id: "skybreakerDrop",
+      name: "천추 낙뢰진",
+      recipeText: "↑ ↓ Z",
+      len: 3,
+      endAction: "attack",
+      color: "#facc15",
+      accent: "#fde047",
+      dmgMult: 1.35,
+      knockSteps: 0,
+      scoreBonus: 105,
+      match(buf) {
+        if (buf.length < 3) return false;
+        return buf[buf.length - 3] === "moveUp" && buf[buf.length - 2] === "moveDown" && buf[buf.length - 1] === "attack";
+      }
+    },
+    {
+      id: "crimsonDragon",
+      name: "홍련 승룡포",
+      recipeText: "↓ → X",
+      len: 3,
+      endAction: "skill",
+      color: "#fb923c",
+      accent: "#f43f5e",
+      dmgMult: 1.35,
+      knockSteps: 1,
+      scoreBonus: 115,
+      match(buf) {
+        if (buf.length < 3) return false;
+        const a = buf[buf.length - 3];
+        const b = buf[buf.length - 2];
+        const c = buf[buf.length - 1];
+        return a === "moveDown" && (b === "moveRight" || b === "moveLeft") && c === "skill";
+      }
+    },
+    {
+      id: "twinFlash",
+      name: "연환 섬광참",
+      recipeText: "Z → X",
+      len: 2,
+      endAction: "skill",
+      color: "#38bdf8",
+      accent: "#facc15",
+      dmgMult: 1.28,
+      knockSteps: 1,
+      scoreBonus: 85,
+      match(buf) {
+        if (buf.length < 2) return false;
+        return buf[buf.length - 2] === "attack" && buf[buf.length - 1] === "skill";
+      }
+    },
+    {
+      id: "aegisBreaker",
+      name: "금강 파쇄격",
+      recipeText: "C → Z",
+      len: 2,
+      endAction: "attack",
+      color: "#34d399",
+      accent: "#facc15",
+      dmgMult: 1.32,
+      knockSteps: 1,
+      scoreBonus: 90,
+      match(buf) {
+        if (buf.length < 2) return false;
+        return buf[buf.length - 2] === "guard" && buf[buf.length - 1] === "attack";
+      }
+    }
+  ];
+
+  function detectComboArt(buf) {
+    if (!Array.isArray(buf) || buf.length < 2) return null;
+    for (let i = 0; i < COMBO_ARTS.length; i += 1) {
+      if (COMBO_ARTS[i].match(buf)) return COMBO_ARTS[i];
+    }
+    return null;
+  }
+
+  function getPrimedComboInfo(buf, currentMp) {
+    if (!Array.isArray(buf) || buf.length === 0) {
+      return { primed: false, partialText: null };
+    }
+    const last = buf[buf.length - 1];
+    const prev = buf.length >= 2 ? buf[buf.length - 2] : null;
+    if ((prev === "moveRight" && last === "moveLeft") || (prev === "moveLeft" && last === "moveRight")) {
+      const c = COMBO_ARTS[0];
+      return currentMp >= 1
+        ? { primed: true, nextAction: "skill", nextKey: "X", combo: c }
+        : { primed: false, partialText: "질풍 선풍격: MP 1 이상 필요" };
+    }
+    if (prev === "moveUp" && last === "moveDown") {
+      return { primed: true, nextAction: "attack", nextKey: "Z", combo: COMBO_ARTS[1] };
+    }
+    if (prev === "moveDown" && (last === "moveRight" || last === "moveLeft")) {
+      const c = COMBO_ARTS[2];
+      return currentMp >= 1
+        ? { primed: true, nextAction: "skill", nextKey: "X", combo: c }
+        : { primed: false, partialText: "홍련 승룡포: MP 1 이상 필요" };
+    }
+    if (last === "attack") {
+      const c = COMBO_ARTS[3];
+      return currentMp >= 1
+        ? { primed: true, nextAction: "skill", nextKey: "X", combo: c }
+        : { primed: false, partialText: "연환 섬광참: MP 1 이상 필요" };
+    }
+    if (last === "guard") {
+      return { primed: true, nextAction: "attack", nextKey: "Z", combo: COMBO_ARTS[4] };
+    }
+    if (last === "moveUp") return { primed: false, partialText: "커맨드 진행: ↑ → (↓ + Z: 천추 낙뢰진)" };
+    if (last === "moveDown") return { primed: false, partialText: "커맨드 진행: ↓ → (→ + X: 홍련 승룡포)" };
+    if (last === "moveRight") return { primed: false, partialText: "커맨드 진행: → → (← + X: 질풍 선풍격)" };
+    if (last === "moveLeft") return { primed: false, partialText: "커맨드 진행: ← → (→ + X: 질풍 선풍격)" };
+    return { primed: false, partialText: null };
+  }
+
   function createFreshMatchState(phase = "READY") {
     const hero = getSelectedHero();
     const firstStage = STAGES[0];
@@ -1144,6 +1284,8 @@
       heroFacing: 1,
       backstabReady: false,
       comboCount: 0,
+      comboArtCount: 0,
+      commandBuffer: [],
       justUnlockedHidden: false,
       relics: [],
       rewardChoices: [],
@@ -1205,6 +1347,8 @@
     screenMode: "normal", // normal | wide | theater
     ultCutin: null,
     ultFieldEffects: [],
+    comboEffects: [],
+    comboBanner: null,
     turnBanner: null,
     stageBanner: null,
     scheduledEvents: [],
@@ -1269,6 +1413,8 @@
     visual.scheduledEvents.length = 0;
     visual.ultCutin = null;
     visual.ultFieldEffects.length = 0;
+    visual.comboEffects.length = 0;
+    visual.comboBanner = null;
     visual.turnBanner = null;
     visual.stageBanner = null;
     visual.activeEnemyUid = null;
@@ -1284,6 +1430,8 @@
   function clearVisualEffectsImmediately() {
     flushVisualTimeline();
     visual.stageBanner = null;
+    visual.comboEffects.length = 0;
+    visual.comboBanner = null;
     visual.heroHitFlashMs = 0;
     visual.heroGuardMs = 0;
     visual.screenFlashMs = 0;
@@ -1471,6 +1619,7 @@
     stateBadge: document.getElementById("state-badge"),
     phaseStepPlayer: document.getElementById("phase-step-player"),
     phaseStepEnemy: document.getElementById("phase-step-enemy"),
+    hudCommandChain: document.getElementById("hud-command-chain"),
     hudCombo: document.getElementById("hud-combo"),
     hudRelicChips: document.getElementById("hud-relic-chips"),
     hudWave: document.getElementById("hud-wave"),
@@ -1772,6 +1921,7 @@
     match.heroC = 1;
     match.heroFacing = 1;
     match.backstabReady = false;
+    match.commandBuffer = [];
     if (hasRelic("arcaneCrown")) {
       match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
     }
@@ -2020,14 +2170,62 @@
     // 핵심 조작 1회 = 행동 반영 횟수 정확히 +1 (T02-C06, C12)
     match.actionCount += 1;
     match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
+    match.commandBuffer.push(actionType);
+    if (match.commandBuffer.length > 4) match.commandBuffer.shift();
+    const candCombo = detectComboArt(match.commandBuffer);
     const prevAliveUids = new Set(getAliveEnemies().map((e) => e.uid));
 
     let playerGuarding = false;
     let dodgedByUlt = false;
     let playerOffensiveSuccess = false;
     let ultCutinTriggered = false;
+    let triggeredComboArt = null;
     const brokeEnemyUids = new Set();
     const turnNotes = [];
+
+    const triggerComboArtVisuals = (combo, heroId, fromPos, toPos, targetPos, targetRow, atkDir, splashHits = []) => {
+      if (persisted.settings.reduceMotion || !combo) return;
+      visual.comboBanner = {
+        name: combo.name,
+        recipe: combo.recipeText,
+        color: combo.color,
+        accent: combo.accent,
+        lifeMs: 560,
+        maxLifeMs: 560
+      };
+      scheduleVisual(115, () => {
+        visual.screenFlashMs = 175;
+        visual.shakeMs = 240;
+        visual.shakeAmp = 5.8;
+        SoundEngine.triggerEventSound("comboArt");
+        pushBounded(visual.comboEffects, 10, {
+          id: combo.id,
+          heroId,
+          heroPos: { x: toPos.x, y: toPos.y },
+          fromPos: { x: fromPos.x, y: fromPos.y },
+          targetPos: { x: targetPos.x, y: targetPos.y },
+          targetRow,
+          dir: atkDir,
+          color: combo.color,
+          accent: combo.accent,
+          lifeMs: 520,
+          maxLifeMs: 520
+        });
+        spawnShockwave(targetPos.x, targetPos.y, combo.color, 58);
+        spawnShockwave(targetPos.x, targetPos.y, combo.accent, 38);
+        spawnSparks(targetPos.x, targetPos.y, atkDir, 18, combo.accent, 1.35);
+        spawnFloatingText(`★ ${combo.name}! ★`, targetPos.x, targetPos.y - 48, "#facc15", true);
+        splashHits.forEach((sh) => {
+          const ev = visual.enemyVisuals.get(sh.uid);
+          if (ev) {
+            ev.displayHp = sh.hpAfter;
+            ev.hitFlashMs = 160;
+          }
+          spawnSparks(sh.pos.x, sh.pos.y, atkDir, 9, combo.color, 1.0);
+          spawnFloatingText(`연쇄 -${sh.dmg}`, sh.pos.x, sh.pos.y - 30, combo.color, false);
+        });
+      });
+    };
 
     const heroTileBefore = getSpecialTileAt(match.heroR, match.heroC);
     const powerMult = heroTileBefore && heroTileBefore.type === "power" ? 1 + GAME_CONFIG.powerTileBonus : 1;
@@ -2096,6 +2294,13 @@
     } else if (actionType === "attack") {
       const target = findPrimaryTarget(false);
       if (target) {
+        const combo = candCombo && candCombo.endAction === "attack" ? candCombo : null;
+        if (combo) {
+          triggeredComboArt = combo;
+          match.comboArtCount += 1;
+          match.commandBuffer = [];
+        }
+
         const step = getCardinalStepToward(match.heroR, match.heroC, target.r, target.c);
         match.heroFacing = target.c >= match.heroC ? 1 : -1;
         const dist = manhattanDist(match.heroR, match.heroC, target.r, target.c);
@@ -2113,6 +2318,9 @@
         let dmg = hero.attackDmg + (hasRelic("flameBlade") ? 6 : 0);
         if (newDist > 1) dmg = Math.max(9, Math.round(dmg * 0.85));
         dmg = Math.round(dmg * powerMult);
+        if (combo) {
+          dmg = Math.round(dmg * combo.dmgMult);
+        }
 
         const isBackstab = match.backstabReady;
         if (isBackstab) {
@@ -2121,58 +2329,115 @@
           match.backstabReady = false;
         }
 
-        if (targetPat.type === "guard") {
+        if (targetPat.type === "guard" && !(combo && combo.id === "aegisBreaker")) {
           dmg = Math.max(5, Math.round(dmg * hero.armorPierceRatio));
-          turnNotes.push(`[${target.name}] 관통 검기(${dmg})`);
+          turnNotes.push(combo ? `★ 콤보 오의 [${combo.name}] [${target.name}] ${dmg}(관통)! ★` : `[${target.name}] 관통 검기(${dmg})`);
         } else if (targetPat.type === "charge") {
           dmg += hero.breakBonusDmg + (hasRelic("thunderSigil") ? 12 : 0);
           if (hasRelic("thunderSigil")) {
             match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
           }
           brokeEnemyUids.add(target.uid);
-          turnNotes.push(`[${target.name}] 차징 파쇄! ${dmg} & 기절`);
+          turnNotes.push(
+            combo ? `★ 콤보 오의 [${combo.name}] [${target.name}] ${dmg} & 차징 파쇄! ★` : `[${target.name}] 차징 파쇄! ${dmg} & 기절`
+          );
+        } else if (combo) {
+          turnNotes.push(`★ 콤보 오의 [${combo.name}] [${target.name}] ${dmg}! ★`);
         } else {
           turnNotes.push(`${isBackstab ? "등 뒤 급습! " : ""}[${target.name}] 검기(${dmg})`);
         }
 
         target.hp = Math.max(0, target.hp - dmg);
         playerOffensiveSuccess = true;
-        const hpAfterHit = target.hp;
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1 + (hasRelic("manaCrystal") ? 1 : 0));
-        match.score += dmg * 3 + (isBackstab ? 25 : 0);
+        match.score += dmg * 3 + (isBackstab ? 25 : 0) + (combo ? combo.scoreBonus : 0);
 
+        const preTargetR = target.r;
+        const preTargetC = target.c;
+        const preTargetPos = getCellCenter(preTargetR, preTargetC);
+        const splashHits = [];
+        let kb = { moved: false, hitWall: false, wallDmg: 0, collidedEnemy: null, collideDmg: 0, hitSpike: false };
+
+        if (combo) {
+          if (combo.id === "skybreakerDrop") {
+            brokeEnemyUids.add(target.uid);
+            target.stunned = true;
+            getAliveEnemies().forEach((other) => {
+              if (other.uid !== target.uid && Math.abs(other.r - preTargetR) <= 1 && Math.abs(other.c - preTargetC) <= 1) {
+                other.hp = Math.max(0, other.hp - 9);
+                match.score += 36;
+                splashHits.push({ uid: other.uid, dmg: 9, hpAfter: other.hp, pos: getCellCenter(other.r, other.c) });
+              }
+            });
+            turnNotes.push(`3×3 천추 낙뢰 기절`);
+          } else if (combo.id === "aegisBreaker") {
+            const healAmt = Math.min(match.heroMaxHp - match.heroHp, 7);
+            match.heroHp += healAmt;
+            kb = applyKnockback2D(target, step.dr, step.dc, 1, turnNotes);
+            if (healAmt > 0) turnNotes.push(`금강 흡기 +${healAmt}HP`);
+          }
+        }
+
+        const hpAfterHit = target.hp;
         const fromPos = getCellCenter(heroStartR, heroStartC);
         const toPos = getCellCenter(match.heroR, match.heroC);
-        const ePos = getCellCenter(target.r, target.c);
+        const postTargetPos = getCellCenter(target.r, target.c);
         const atkDir = target.c >= match.heroC ? 1 : -1;
 
-        setHeroPose("attack", 280, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: atkDir, jumpHeight: heroStartR !== match.heroR || heroStartC !== match.heroC ? 14 : 0 });
+        setHeroPose(combo ? "skill" : "attack", combo ? 320 : 280, {
+          fromX: fromPos.x,
+          fromY: fromPos.y,
+          toX: toPos.x,
+          toY: toPos.y,
+          dir: atkDir,
+          jumpHeight: combo && combo.id === "skybreakerDrop" ? 38 : heroStartR !== match.heroR || heroStartC !== match.heroC ? 14 : 0
+        });
         scheduleVisual(115, () => {
           const ev = visual.enemyVisuals.get(target.uid);
           if (ev) {
             ev.displayHp = hpAfterHit;
             ev.hitFlashMs = 150;
           }
+          visual.displayHeroHp = match.heroHp;
           visual.shakeMs = 130;
           visual.shakeAmp = isBackstab ? 4.5 : 2.8;
-          if (newDist > 1) spawnProjectile(toPos.x, toPos.y, ePos.x, ePos.y, hero.slashColor, 11);
-          spawnSlashArc(ePos.x - atkDir * 6, ePos.y, atkDir, hero.slashColor, 34);
-          spawnSparks(ePos.x, ePos.y, atkDir, isBackstab ? 13 : 9, "#facc15", 1.1);
-          spawnFloatingText(isBackstab ? `급습 -${dmg}!` : `-${dmg}`, ePos.x, ePos.y - 34, isBackstab ? "#facc15" : "#ffffff", isBackstab);
-          setEnemyPose(target.uid, "hurt", 190, { dir: atkDir });
-          SoundEngine.triggerEventSound("slash");
+          if (newDist > 1) spawnProjectile(toPos.x, toPos.y, preTargetPos.x, preTargetPos.y, hero.slashColor, 11);
+          spawnSlashArc(preTargetPos.x - atkDir * 6, preTargetPos.y, atkDir, combo ? combo.color : hero.slashColor, combo ? 42 : 34);
+          spawnSparks(preTargetPos.x, preTargetPos.y, atkDir, isBackstab ? 13 : 9, "#facc15", 1.1);
+          spawnFloatingText(combo ? `${combo.name} -${dmg}` : isBackstab ? `급습 -${dmg}!` : `-${dmg}`, preTargetPos.x, preTargetPos.y - 34, isBackstab || combo ? "#facc15" : "#ffffff", isBackstab || Boolean(combo));
+          if (kb.moved) {
+            setEnemyPose(target.uid, "knockback", 200, { fromX: preTargetPos.x, fromY: preTargetPos.y, toX: postTargetPos.x, toY: postTargetPos.y, dir: atkDir, jumpHeight: 14 });
+          } else {
+            setEnemyPose(target.uid, "hurt", 190, { dir: atkDir });
+          }
+          if (!combo) SoundEngine.triggerEventSound("slash");
         });
+        if (combo) {
+          triggerComboArtVisuals(combo, hero.id, fromPos, toPos, preTargetPos, preTargetR, atkDir, splashHits);
+        }
       }
     } else if (actionType === "skill") {
       const target = findPrimaryTarget(true);
-      if (match.heroMp >= GAME_CONFIG.skillCost && target) {
-        match.heroMp -= GAME_CONFIG.skillCost;
+      const combo = candCombo && candCombo.endAction === "skill" ? candCombo : null;
+      const canFireSkill = match.heroMp >= GAME_CONFIG.skillCost || (combo && match.heroMp >= 1);
+      if (canFireSkill && target) {
+        const mpSpent = Math.min(match.heroMp, GAME_CONFIG.skillCost);
+        match.heroMp -= mpSpent;
+        if (combo) {
+          triggeredComboArt = combo;
+          match.comboArtCount += 1;
+          match.commandBuffer = [];
+        }
+
         const atkDir = target.c >= match.heroC ? 1 : -1;
         match.heroFacing = atkDir;
         const targetPat = getEnemyPatternObj(target);
 
         let dmg = hero.skillDmg + (hasRelic("stormCore") ? 10 : 0);
         dmg = Math.round(dmg * powerMult);
+        if (combo) {
+          dmg = Math.round(dmg * combo.dmgMult);
+        }
         if (match.backstabReady) {
           const bonus = hasRelic("shadowCloak") ? 0.6 : GAME_CONFIG.backstabBonusRatio;
           dmg = Math.round(dmg * (1 + bonus));
@@ -2188,15 +2453,16 @@
 
         target.hp = Math.max(0, target.hp - dmg);
         playerOffensiveSuccess = true;
-        const hpAfterSkill = target.hp;
-        match.score += dmg * 3 + 22;
+        match.score += dmg * 3 + 22 + (combo ? combo.scoreBonus : 0);
 
         if (hero.skillHeal > 0) {
           match.heroHp = Math.min(match.heroMaxHp, match.heroHp + hero.skillHeal);
         }
 
         const push = getCardinalStepToward(match.heroR, match.heroC, target.r, target.c);
-        const preTargetPos = getCellCenter(target.r, target.c);
+        const preTargetR = target.r;
+        const preTargetC = target.c;
+        const preTargetPos = getCellCenter(preTargetR, preTargetC);
 
         if (hero.id === "cat") {
           const br = target.r + push.dr;
@@ -2208,22 +2474,56 @@
           }
         }
 
-        turnNotes.push(`[${hero.skillName}] [${target.name}] ${dmg} 피해 + 넉백`);
-        const kb = applyKnockback2D(target, push.dr, push.dc, 1, turnNotes);
+        const splashHits = [];
+        if (combo) {
+          turnNotes.push(`★ 콤보 오의 [${combo.name}] [${target.name}] ${dmg}! ★`);
+          if (combo.id === "twinFlash") {
+            getAliveEnemies().forEach((other) => {
+              if (other.uid !== target.uid && manhattanDist(other.r, other.c, preTargetR, preTargetC) <= 1) {
+                other.hp = Math.max(0, other.hp - 10);
+                match.score += 40;
+                splashHits.push({ uid: other.uid, dmg: 10, hpAfter: other.hp, pos: getCellCenter(other.r, other.c) });
+              }
+            });
+          } else if (combo.id === "mirageCyclone") {
+            getAliveEnemies().forEach((other) => {
+              if (other.uid !== target.uid && other.r === preTargetR) {
+                other.hp = Math.max(0, other.hp - 12);
+                match.score += 48;
+                splashHits.push({ uid: other.uid, dmg: 12, hpAfter: other.hp, pos: getCellCenter(other.r, other.c) });
+              }
+            });
+          } else if (combo.id === "crimsonDragon") {
+            match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
+            getAliveEnemies().forEach((other) => {
+              if (other.uid !== target.uid && Math.abs(other.r - preTargetR) <= 1) {
+                other.hp = Math.max(0, other.hp - 11);
+                match.score += 44;
+                splashHits.push({ uid: other.uid, dmg: 11, hpAfter: other.hp, pos: getCellCenter(other.r, other.c) });
+              }
+            });
+            turnNotes.push(`승룡 마나 +1`);
+          }
+        } else {
+          turnNotes.push(`[${hero.skillName}] [${target.name}] ${dmg} 피해 + 넉백`);
+        }
+
+        const kb = applyKnockback2D(target, push.dr, push.dc, combo ? combo.knockSteps : 1, turnNotes);
+        const hpAfterSkill = target.hp;
         if (hasRelic("manaCrystal")) match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
 
         const fromPos = getCellCenter(heroStartR, heroStartC);
         const toPos = getCellCenter(match.heroR, match.heroC);
         const postTargetPos = getCellCenter(target.r, target.c);
 
-        setHeroPose("skill", 320, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: atkDir, jumpHeight: hero.id === "cat" ? 26 : 8 });
+        setHeroPose("skill", 320, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: atkDir, jumpHeight: hero.id === "cat" || (combo && combo.id === "crimsonDragon") ? 28 : 8 });
         scheduleVisual(65, () => {
           if (hero.id === "cat") {
             spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, atkDir);
           } else {
-            spawnProjectile(toPos.x, toPos.y, preTargetPos.x, preTargetPos.y, hero.projColor, 14);
+            spawnProjectile(toPos.x, toPos.y, preTargetPos.x, preTargetPos.y, combo ? combo.color : hero.projColor, combo ? 16 : 14);
           }
-          SoundEngine.triggerEventSound("skill");
+          if (!combo) SoundEngine.triggerEventSound("skill");
         });
         scheduleVisual(145, () => {
           const ev = visual.enemyVisuals.get(target.uid);
@@ -2234,16 +2534,19 @@
           visual.displayHeroHp = match.heroHp;
           visual.shakeMs = 150;
           visual.shakeAmp = 3.8;
-          spawnSlashArc(preTargetPos.x, preTargetPos.y, atkDir, hero.projColor, 36);
-          spawnShockwave(preTargetPos.x, preTargetPos.y, hero.projColor, 36);
-          spawnSparks(preTargetPos.x, preTargetPos.y, atkDir, 12, hero.projColor, 1.15);
-          spawnFloatingText(`${hero.skillName} -${dmg}`, preTargetPos.x, preTargetPos.y - 34, hero.projColor, true);
+          spawnSlashArc(preTargetPos.x, preTargetPos.y, atkDir, combo ? combo.color : hero.projColor, combo ? 44 : 36);
+          spawnShockwave(preTargetPos.x, preTargetPos.y, combo ? combo.color : hero.projColor, combo ? 48 : 36);
+          spawnSparks(preTargetPos.x, preTargetPos.y, atkDir, 12, combo ? combo.accent : hero.projColor, 1.15);
+          spawnFloatingText(`${combo ? combo.name : hero.skillName} -${dmg}`, preTargetPos.x, preTargetPos.y - 34, combo ? combo.accent : hero.projColor, true);
           if (kb.moved) {
             setEnemyPose(target.uid, "knockback", 200, { fromX: preTargetPos.x, fromY: preTargetPos.y, toX: postTargetPos.x, toY: postTargetPos.y, dir: atkDir, jumpHeight: 14 });
           } else {
             setEnemyPose(target.uid, "hurt", 190, { dir: atkDir });
           }
         });
+        if (combo) {
+          triggerComboArtVisuals(combo, hero.id, fromPos, toPos, preTargetPos, preTargetR, atkDir, splashHits);
+        }
         if (kb.hitWall || kb.collidedEnemy || kb.hitSpike) {
           const targetFinalHp = target.hp;
           const colTarget = kb.collidedEnemy;
@@ -2709,6 +3012,7 @@
     const timeoutDmg = Math.round(tpl.timeoutDmg * GAME_CONFIG.enemyAtkMultiplier);
     match.heroHp = Math.max(0, match.heroHp - timeoutDmg);
     match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
+    match.commandBuffer = [];
     match.turn += 1;
     getAliveEnemies().forEach((e) => {
       e.patternIndex += 1;
@@ -3071,11 +3375,33 @@
     dom.mpIndicator.textContent = `마나(MP): ${filled}${empty} (${match.heroMp} / ${GAME_CONFIG.maxMp})`;
 
     const atkVal = activeHero.attackDmg + (hasRelic("flameBlade") ? 6 : 0);
-    dom.cmdAttackDesc.textContent = `최근접 적 ${atkVal} 피해 (멀면 1칸 돌진 · MP +1)`;
+    const primedInfo = match.phase === "PLAYING" ? getPrimedComboInfo(match.commandBuffer, match.heroMp) : { primed: false, partialText: null };
+    if (dom.hudCommandChain) {
+      dom.hudCommandChain.classList.toggle("is-primed", Boolean(primedInfo.primed));
+      if (primedInfo.primed) {
+        dom.hudCommandChain.textContent = `★ 콤보 준비: [${primedInfo.nextKey}] → ${primedInfo.combo.name}!`;
+      } else if (primedInfo.partialText) {
+        dom.hudCommandChain.textContent = primedInfo.partialText;
+      } else {
+        dom.hudCommandChain.textContent = "커맨드: Z→X · →←X · ↑↓Z · C→Z · ↓→X";
+      }
+    }
 
-    const skillReady = match.heroMp >= GAME_CONFIG.skillCost;
+    const attackPrimed = primedInfo.primed && primedInfo.nextAction === "attack";
+    dom.cmdAttack.classList.toggle("combo-primed", attackPrimed);
+    dom.cmdAttackDesc.textContent = attackPrimed
+      ? `★ 콤보 발동: ${primedInfo.combo.name} (${primedInfo.combo.recipeText})!`
+      : `최근접 적 ${atkVal} 피해 (멀면 1칸 돌진 · MP +1)`;
+
+    const skillPrimed = primedInfo.primed && primedInfo.nextAction === "skill";
+    const skillReady = match.heroMp >= GAME_CONFIG.skillCost || (skillPrimed && match.heroMp >= 1);
     dom.cmdSkill.classList.toggle("skill-ready", skillReady);
-    if (skillReady) {
+    dom.cmdSkill.classList.toggle("combo-primed", skillPrimed);
+    if (skillPrimed && match.heroMp >= 1) {
+      dom.cmdSkillName.textContent = primedInfo.combo.name;
+      dom.cmdSkillBadge.textContent = match.heroMp >= GAME_CONFIG.skillCost ? "COMBO" : "MP 1";
+      dom.cmdSkillDesc.textContent = `★ 콤보 (${primedInfo.combo.recipeText}) 오의 폭발!`;
+    } else if (match.heroMp >= GAME_CONFIG.skillCost) {
       dom.cmdSkillName.textContent = activeHero.skillName;
       dom.cmdSkillBadge.textContent = "MP 2";
       dom.cmdSkillDesc.textContent = `원거리 ${activeHero.skillDmg + (hasRelic("stormCore") ? 10 : 0)} + 넉백(충돌 추가타)`;
@@ -3586,8 +3912,153 @@
     ctx.restore();
   }
 
+  function drawComboArtEffects(ctx, W, H) {
+    visual.comboEffects.forEach((fx) => {
+      const p = 1 - fx.lifeMs / fx.maxLifeMs;
+      const alpha = Math.max(0.14, fx.lifeMs / fx.maxLifeMs);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      if (fx.id === "twinFlash") {
+        // 십자 대폭발 + 거대 X자 듀얼 검기 섬광
+        const tx = fx.targetPos.x;
+        const ty = fx.targetPos.y;
+        const span = 72 + p * 38;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.fillRect(Math.round(tx - 16), 64, 32, H - 64);
+        ctx.fillRect(19, Math.round(ty - 14), W - 38, 28);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(tx - span, ty - span * 0.55);
+        ctx.lineTo(tx + span, ty + span * 0.55);
+        ctx.moveTo(tx + span, ty - span * 0.55);
+        ctx.lineTo(tx - span, ty + span * 0.55);
+        ctx.stroke();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (fx.id === "mirageCyclone") {
+        // 3중 분신 잔상 + 전 행 관통 회오리 폭풍
+        for (let m = 0; m < 3; m += 1) {
+          ctx.save();
+          ctx.globalAlpha = alpha * (0.28 + m * 0.14);
+          const mx = fx.heroPos.x - fx.dir * (m + 1) * 28 - 18;
+          const my = fx.heroPos.y - 26;
+          drawPixelSprite(ctx, fx.heroId, mx, my, 2.2, fx.dir < 0, true);
+          ctx.restore();
+        }
+        const rowY = fx.targetPos.y;
+        ctx.fillStyle = "rgba(45, 212, 191, 0.28)";
+        ctx.fillRect(19, Math.round(rowY - 20), W - 38, 40);
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(19, rowY);
+        ctx.lineTo(W - 19, rowY);
+        ctx.stroke();
+        for (let r = 0; r < 6; r += 1) {
+          const rx = ((r * 130 + p * 540) % (W - 60)) + 30;
+          ctx.strokeStyle = r % 2 === 0 ? "#ffffff" : "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(rx, rowY, 16, 22, p * 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (fx.id === "skybreakerDrop") {
+        // 거대 수직 뇌전 기둥 + 3×3 황금 지진파
+        const tx = fx.targetPos.x;
+        const ty = fx.targetPos.y;
+        ctx.fillStyle = "rgba(250, 204, 21, 0.42)";
+        ctx.fillRect(Math.round(tx - 24), 64, 48, Math.round(ty - 64 + 18));
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(tx - 8), 64, 16, Math.round(ty - 64 + 14));
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(Math.round(tx - 92), Math.round(ty - 68), 184, 136);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tx - 28, 64);
+        ctx.lineTo(tx + 16, (64 + ty) * 0.45);
+        ctx.lineTo(tx - 18, (64 + ty) * 0.72);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      } else if (fx.id === "aegisBreaker") {
+        // 에메랄드·황금 이중 금강 방패 문장 파쇄 + 관통 파동
+        const tx = fx.targetPos.x;
+        const ty = fx.targetPos.y;
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(fx.heroPos.x, fx.heroPos.y, 26 + p * 34, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(fx.heroPos.x, fx.heroPos.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(Math.round(tx - 26 - p * 12), Math.round(ty - 26 - p * 12), Math.round(52 + p * 24), Math.round(52 + p * 24));
+      } else {
+        // crimsonDragon: 3행 관통 홍련 화염 용포 파동
+        const rowY = fx.targetPos.y;
+        const waveReach = fx.dir >= 0 ? W - 20 : 20;
+        ctx.fillStyle = "rgba(239, 68, 68, 0.3)";
+        ctx.fillRect(19, Math.round(Math.max(64, rowY - 56)), W - 38, 112);
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = 24;
+        ctx.beginPath();
+        ctx.moveTo(fx.heroPos.x, fx.heroPos.y);
+        ctx.lineTo(waveReach, rowY);
+        ctx.stroke();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        for (let k = 0; k < 4; k += 1) {
+          const ringX = fx.heroPos.x + (waveReach - fx.heroPos.x) * ((k + 1) / 4) * Math.min(1, p * 1.6);
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(ringX, rowY, 12, 34, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawComboBanner(ctx, W) {
+    const cb = visual.comboBanner;
+    if (!cb || visual.ultCutin) return;
+    const alpha = Math.max(0.18, Math.min(1, cb.lifeMs / 180));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+    ctx.fillRect(195, 66, 390, 32);
+    ctx.strokeStyle = cb.accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(195, 66, 390, 32);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#facc15";
+    ctx.font = "800 13px Pretendard, sans-serif";
+    ctx.fillText(`★ 콤보 오의 · ${cb.name} (${cb.recipe}) ★`, W / 2, 87);
+    ctx.restore();
+  }
+
   function drawTurnAndStageBanners(ctx, W) {
-    if (visual.ultCutin || visual.ultFieldEffects.length > 0) return;
+    if (visual.ultCutin || visual.ultFieldEffects.length > 0 || visual.comboBanner) return;
     if (visual.stageBanner) {
       const sb = visual.stageBanner;
       const alpha = Math.max(0.15, Math.min(1, sb.lifeMs / 240));
@@ -3999,8 +4470,10 @@
         ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
       });
 
+      drawComboArtEffects(ctx, W, H);
       drawUltimateFieldEffects(ctx, W, H);
       drawUltimateCutin(ctx, W, H);
+      drawComboBanner(ctx, W);
       drawTurnAndStageBanners(ctx, W);
     }
 
@@ -4057,6 +4530,10 @@
         visual.ultCutin.lifeMs -= dt;
         if (visual.ultCutin.lifeMs <= 0) visual.ultCutin = null;
       }
+      if (visual.comboBanner) {
+        visual.comboBanner.lifeMs -= dt;
+        if (visual.comboBanner.lifeMs <= 0) visual.comboBanner = null;
+      }
       if (visual.turnBanner) {
         visual.turnBanner.lifeMs -= dt;
         if (visual.turnBanner.lifeMs <= 0) visual.turnBanner = null;
@@ -4066,6 +4543,7 @@
         if (visual.stageBanner.lifeMs <= 0) visual.stageBanner = null;
       }
       decayVisualList(visual.ultFieldEffects, dt);
+      decayVisualList(visual.comboEffects, dt);
 
       for (let i = visual.scheduledEvents.length - 1; i >= 0; i -= 1) {
         visual.scheduledEvents[i].delayMs -= dt;
