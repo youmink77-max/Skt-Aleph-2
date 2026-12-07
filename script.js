@@ -43,6 +43,8 @@
     gap: 2
   });
 
+  const CANVAS_HD_SCALE = 3;
+
   function getCellCenter(r, c) {
     const cr = Math.max(0, Math.min(GAME_CONFIG.gridRows - 1, r));
     const cc = Math.max(0, Math.min(GAME_CONFIG.gridCols - 1, c));
@@ -438,220 +440,352 @@
   ];
 
   /* =========================================================================
-   * 3. 16×16 커스텀 도트 픽셀 스프라이트 (영웅 4종 + 몬스터 5종)
+   * 3. 24×24 고화소 다층 음영 도트 픽셀 스프라이트 (영웅 5종 + 잠금 + 몬스터 5종)
    * ========================================================================= */
   const PIXEL_PALETTES = {
-    otter: { "#": "#0f172a", B: "#92400e", C: "#fef3c7", H: "#1d4ed8", Y: "#facc15", S: "#e0f2fe", s: "#38bdf8", W: "#ffffff" },
-    cat: { "#": "#0f172a", D: "#312e81", C: "#38bdf8", Y: "#facc15", G: "#e2e8f0" },
-    slime: { "#": "#0f172a", E: "#10b981", e: "#34d399", L: "#a7f3d0", H: "#1e3a8a", Y: "#facc15", W: "#ffffff" },
-    dragonKnight: { "#": "#0f172a", R: "#dc2626", r: "#991b1b", Y: "#facc15", O: "#fb923c", S: "#cbd5e1" },
-    celestialFox: { "#": "#0f172a", P: "#9333ea", L: "#f0abfc", W: "#ffffff", Y: "#facc15", C: "#38bdf8", D: "#3b0764" },
-    lockedHero: { "#": "#334155", S: "#64748b", G: "#94a3b8", Y: "#facc15" },
-    goblin: { "#": "#0f172a", G: "#65a30d", g: "#4d7c0f", C: "#78350f", R: "#ef4444", S: "#cbd5e1", Y: "#eab308" },
-    skeleton: { "#": "#0f172a", W: "#f8fafc", G: "#94a3b8", D: "#475569", d: "#cbd5e1", C: "#38bdf8", B: "#1e40af" },
-    golem: { "#": "#0f172a", K: "#44403c", k: "#78716c", O: "#ea580c", Y: "#facc15", R: "#dc2626" },
-    darkMage: { "#": "#0f172a", P: "#581c87", p: "#7e22ce", R: "#f43f5e", C: "#e879f9", D: "#1e1b4b" },
-    bossDragon: { "#": "#0f172a", P: "#6d28d9", Y: "#facc15", R: "#f43f5e", O: "#fb7185" }
+    otter: {
+      "#": "#0f172a", "n": "#172554", "H": "#1d4ed8", "h": "#60a5fa",
+      "Y": "#facc15", "y": "#ca8a04", "b": "#78350f", "B": "#b45309",
+      "t": "#d97706", "C": "#fef3c7", "P": "#fda4af", "S": "#e0f2fe",
+      "s": "#38bdf8", "W": "#ffffff"
+    },
+    cat: {
+      "#": "#0f172a", "d": "#1e1b4b", "D": "#312e81", "v": "#6366f1",
+      "m": "#f0abfc", "C": "#0284c7", "c": "#38bdf8", "L": "#bae6fd",
+      "Y": "#facc15", "y": "#f59e0b", "G": "#cbd5e1", "g": "#64748b", "W": "#ffffff"
+    },
+    slime: {
+      "#": "#0f172a", "H": "#1e3a8a", "Y": "#facc15", "y": "#ca8a04",
+      "R": "#ef4444", "E": "#059669", "e": "#10b981", "M": "#34d399",
+      "L": "#a7f3d0", "W": "#ffffff", "b": "#064e3b"
+    },
+    dragonKnight: {
+      "#": "#0f172a", "r": "#7f1d1d", "R": "#dc2626", "f": "#ef4444",
+      "O": "#fb923c", "Y": "#facc15", "y": "#ca8a04", "S": "#94a3b8",
+      "s": "#e2e8f0", "W": "#ffffff"
+    },
+    celestialFox: {
+      "#": "#0f172a", "D": "#3b0764", "P": "#7e22ce", "p": "#a855f7",
+      "L": "#f0abfc", "W": "#ffffff", "w": "#f1f5f9", "Y": "#facc15",
+      "y": "#eab308", "C": "#38bdf8", "c": "#bae6fd"
+    },
+    lockedHero: {
+      "#": "#1e293b", "d": "#334155", "S": "#475569", "G": "#64748b",
+      "g": "#94a3b8", "Y": "#facc15", "y": "#ca8a04", "W": "#fef9c3"
+    },
+    goblin: {
+      "#": "#0f172a", "g": "#365314", "G": "#4d7c0f", "l": "#84cc16",
+      "L": "#bef264", "C": "#78350f", "c": "#b45309", "R": "#ef4444",
+      "Y": "#facc15", "S": "#cbd5e1", "W": "#ffffff"
+    },
+    skeleton: {
+      "#": "#0f172a", "W": "#ffffff", "w": "#e2e8f0", "d": "#94a3b8",
+      "D": "#475569", "C": "#38bdf8", "c": "#bae6fd", "B": "#1e3a8a",
+      "b": "#2563eb", "Y": "#facc15"
+    },
+    golem: {
+      "#": "#0f172a", "k": "#292524", "K": "#44403c", "s": "#78716c",
+      "S": "#a8a29e", "R": "#dc2626", "O": "#ea580c", "o": "#fb923c",
+      "Y": "#facc15", "W": "#fef08a"
+    },
+    darkMage: {
+      "#": "#0f172a", "D": "#1e1b4b", "P": "#581c87", "p": "#7e22ce",
+      "m": "#a855f7", "C": "#e879f9", "R": "#f43f5e", "Y": "#facc15",
+      "W": "#ffffff"
+    },
+    bossDragon: {
+      "#": "#0f172a", "d": "#2e1065", "P": "#581c87", "p": "#7e22ce",
+      "M": "#a855f7", "R": "#e11d48", "r": "#9f1239", "O": "#fb7185",
+      "Y": "#facc15", "y": "#ca8a04", "W": "#ffffff"
+    }
   };
 
   const PIXEL_GRIDS = {
     otter: [
-      "....########....",
-      "...#BBBBBBBB#...",
-      "..#BHHHHHHHHB#..",
-      "..#BHYHHHHYHB#..",
-      "..#BB#BBBB#BB#..",
-      "..#BBCBBBBCCB#..",
-      "...#CCCCCCCC#...",
-      "..##BBBBBBBB##S.",
-      ".#YY#BBBBBB#ssS#",
-      "#YYYY#BBBB##ss#.",
-      "#YWWY#BBBB#.#s#.",
-      "#YYYY#BBBB#..#..",
-      ".#YY##BBBB#.....",
-      "...#BB#..#BB#...",
-      "...#BB#..#BB#...",
-      "...####..####..."
+      "......############......",
+      ".....#nnnHHHHHHhhh#.....",
+      "....#nHHHhYYYYhHHHH#....",
+      "...#nHHHhYWWWWYhHHHh#...",
+      "...#nHHHHYYYYYYHHHHh#...",
+      "..#bb#BBBBBBBBBBBB#bb#..",
+      "..#bB#BttBBBBBBttB#Bb#..",
+      "..#bB#B#W#BttB#W#B#Bb#..",
+      "...#B#BBBB#PP#BBBB#B#...",
+      "...#BB#CCCCCCCCCC#BB#...",
+      "....#B#CCCBBBBCCC#B#....",
+      "...##B#CCCCCCCCCC#B##...",
+      "..#YYy#BBBBBBBBBB#sSS#..",
+      ".#YYYYy#BBsSSsBB#ssSSW#.",
+      "#YYWWYY#BBSSSSBB#ssSSSW#",
+      "#YYYYyY#BBsSSsBB##sSSs#.",
+      ".#YYyYY#BBBBBBBB#.#ss#..",
+      "..####.#BBBBBBBB#..##...",
+      "......#bbbb##bbbb#......",
+      ".....#bbBB#..#BBbb#.....",
+      ".....#bBBb#..#bBBb#.....",
+      ".....#bbbb#..#bbbb#.....",
+      ".....######..######.....",
+      "........................"
     ],
     cat: [
-      "..##........##..",
-      ".#DD#......#DD#.",
-      ".#DDD######DDD#.",
-      ".#DDDDDDDDDDDD#.",
-      ".#DD#YDDDDY#DD#.",
-      ".#DDDDDDDDDDDD#.",
-      "..#CCCCCCCCCC#..",
-      ".##DDDDDDDDDD##Y",
-      "#GG#CCCCCCCC#YY#",
-      ".##.#DDDDDD#.YY#",
-      "....#DDDDDD#.#Y.",
-      "...#DDDDDDDD#...",
-      "...#DDD##DDD#...",
-      "...#DD#..#DD#...",
-      "..#DDD#..#DDD#..",
-      "..#####..#####.."
+      "..###..............###..",
+      ".#dDv#............#vDd#.",
+      ".#dDmv#..........#vmDd#.",
+      ".#dDDmv##########vmDDd#.",
+      ".#dDDDDDDDDDDDDDDDDDDd#.",
+      ".#dDDD#YW#DDDD#WY#DDDd#.",
+      ".#dDDD#YY#DDDD#YY#DDDd#.",
+      ".#dDDDDDDDDmmDDDDDDDDd#.",
+      "..#ddDDDDDDDDDDDDDDdd#..",
+      "...#cCCCCCCCCCCCCCCc#...",
+      "..#LLCCCCCCCCCCCCCCLL#..",
+      ".##ddDDDDDDDDDDDDDDdd##.",
+      "#GGg#cCCc#DDDD#YYy#d#YY#",
+      "#GWG.#cCc#DDDD#YyY#.#YY#",
+      ".###..#dDDDDDDDDDd#..#y.",
+      "......#dDDGGGGDDd#......",
+      ".....#dDDDDDDDDDDd#.....",
+      ".....#dDDDD##DDDDd#.....",
+      ".....#dDDD#..#DDDd#.....",
+      "....#ddDDd#..#dDDdd#....",
+      "....#dDDDd#..#dDDDd#....",
+      "....#dddd##..##dddd#....",
+      "....######....######....",
+      "........................"
     ],
     slime: [
-      "......####......",
-      ".....#HHHH#.....",
-      "....#HHYYHH#....",
-      "..############..",
-      "...#EEEEEEEE#...",
-      "..#ELLLEEEEEe#..",
-      ".#ELLEEEEEEEEe#.",
-      ".#EE#WEEEE#WEe#.",
-      "#EEEE#EEYY#EEEe#",
-      "#EEEEEEYYYYEEEe#",
-      "#EEEEEEYYYYEEEe#",
-      "#EEEEEEEeeEEEEe#",
-      "#EEEEEEEEEEEEEe#",
-      ".#EEEEEEEEEEEE#.",
-      "..############..",
-      "................"
+      "........########........",
+      ".......#HHHHHHHH#.......",
+      "......#HYYRRRRYYH#......",
+      ".....#HYYYYYYYYYYH#.....",
+      "....################....",
+      "....#bEEEEEEEEEEEEb#....",
+      "...#bEMLLLLMEEEEEEEb#...",
+      "..#bEMLWWWWLMEEEEEEEb#..",
+      "..#bEMLLEEEEEEEEEEEEb#..",
+      ".#bEEMEE#W#EEEEE#W#EEb#.",
+      ".#bEEEEE#Y#EEEEE#Y#EEb#.",
+      "#bEEEEEE#Y#EEMME#Y#EEEb#",
+      "#bEEEEEEEE#YYYY#EEEEEEb#",
+      "#bEEEMMEEEYYYYYYEEMMEEb#",
+      "#bEEMLLMEEYYYYYYEEMLMEb#",
+      "#bEEEEEEEEEYYYYEEEEEEEb#",
+      "#bEEEEEEEEEEEEEEEEEEEEb#",
+      ".#bEEEEEEEEEEEEEEEEEEb#.",
+      ".#bbEEEEEEEEEEEEEEEEbb#.",
+      "..#bbbEEEEEEEEEEEEbbb#..",
+      "...#bbbbbbbbbbbbbbbb#...",
+      "....################....",
+      "........................",
+      "........................"
     ],
     dragonKnight: [
-      "..##........##..",
-      ".#YY#..##..#YY#.",
-      "..#YY#RRRR#YY#..",
-      "...#RRRRRRRR#...",
-      "...#R#YYYY#R#...",
-      "...#RRRRRRRR#..#",
-      ".##.#RRRRRR#.S#O",
-      "#OO##RRRRRR##S#Y",
-      "#OO#RRRRRRRR#S#.",
-      ".##.#RYYYYR#.#..",
-      "....#RRRRRR#.#..",
-      "...#RRRRRRRR##..",
-      "...#RRR##RRR#...",
-      "...#RR#..#RR#...",
-      "...#rR#..#rR#...",
-      "...####..####..."
+      "..##................##..",
+      ".#YY#.....####.....#YY#.",
+      ".#yYY#...#rRRr#...#YYy#.",
+      "..#yYY#.#rRRRRr#.#YYy#..",
+      "...#YY##rRRRffRR##YY#...",
+      "...#rRRRRRRRRRRRRRRr#...",
+      "...#rRR#YWWWWWWY#RRr#...",
+      "...#rRR#YYYYYYYY#RRr#...",
+      "....#rRRRRRRRRRRRRr#....",
+      "..##.#rRRRRRRRRRRr#..##.",
+      ".#OO##rRRRYYYYRRRr#.#sW#",
+      "#OYYO#rRRYWWWWYRRr#.#Ss#",
+      "#OOOO#rRRRYYYYRRRr#.#Ss#",
+      ".#OO#.#rRRRRRRRRr#.#Ss#.",
+      "..##..#rRRRRRRRRr#.#s#..",
+      "......#rRRYYYYRRr#..#...",
+      ".....#rRRRRRRRRRRr#.....",
+      ".....#rRRRR##RRRRr#.....",
+      ".....#rRRR#..#RRRr#.....",
+      "....#rrRRr#..#rRRrr#....",
+      "....#rRrrR#..#RrrRr#....",
+      "....#rrrr##..##rrrr#....",
+      "....######....######....",
+      "........................"
     ],
     celestialFox: [
-      ".##..........##.",
-      "#PL#........#LP#",
-      "#PPL########LPP#",
-      ".#PWWWWWWWWWWP#.",
-      ".#PW#CWWWWC#WP#.",
-      "..#PWWWWWWWWP#..",
-      "..#DDDDYYDDDD#..",
-      ".##PPPPPPPPPP##Y",
-      "#LL#PPCCCCPP#LL#",
-      "#LL#PPPPPPPP#YY#",
-      ".##.#PPYYPP#.#Y.",
-      "....#PPPPPP#....",
-      "...#PPP##PPP#...",
-      "...#PP#..#PP#...",
-      "..#DDD#..#DDD#..",
-      "..#####..#####.."
+      ".###................###.",
+      "#PLW#..............#WLP#",
+      "#PPLW#............#WLPP#",
+      "#PPPLW############WLPPP#",
+      ".#PWWWWWWWWWWWWWWWWWWP#.",
+      ".#PWWW#CW#WWWW#WC#WWWP#.",
+      ".#PWWW#Cc#WWWW#cC#WWWP#.",
+      "..#PWWWWWW#PP#WWWWWWP#..",
+      "..#DDPPPPYYYYYYPPPPDD#..",
+      ".##PPPPCCWWWWWWCCPPPP##.",
+      "#LLw#PPPPCCCCCCPPPP#wLL#",
+      "#LWW#DPPPPYYYYPPPPD#WWL#",
+      "#LLw.#DPPPPPPPPPPD#.wLL#",
+      ".###..#DPPPYYPPPD#..###.",
+      ".....#L#DPPPPPPD#L#.....",
+      "....#LW#DPPPPPPD#WL#....",
+      "....#LL.#DP##PD#.LL#....",
+      ".....##.#DP##PD#.##.....",
+      ".......#DPP##PPD#.......",
+      "......#DPD#..#DPD#......",
+      "......#DDD#..#DDD#......",
+      "......#####..#####......",
+      "........................",
+      "........................"
     ],
     lockedHero: [
-      "....########....",
-      "...#SSSSSSSS#...",
-      "..#SSGGGGGGSS#..",
-      "..#SSG####GSS#..",
-      "..#SSS#..#GSS#..",
-      "..#SSSS##GGSS#..",
-      "...#SSSSGGSS#...",
-      "....###GG###....",
-      "...#SSGGGGSS#...",
-      "..#SSSSSSSSSS#..",
-      "..#SS#YYYY#SS#..",
-      "..#SS#YYYY#SS#..",
-      "..#SS######SS#..",
-      "...#SS#..#SS#...",
-      "...#SS#..#SS#...",
-      "...####..####..."
+      "......############......",
+      ".....#ddSSSSSSSSdd#.....",
+      "....#dSSGGGGGGGGSSd#....",
+      "...#dSSGGg######gGGd#...",
+      "...#dSSGg#......#gGd#...",
+      "...#dSSGg#..##..#gGd#...",
+      "...#dSSGGg##..##gGGd#...",
+      "....#dSSGGGGGGGGSSd#....",
+      ".....#dSSSGGGGSSSd#.....",
+      "...###dSSSSSSSSSSd###...",
+      "..#dSSGGGGGGGGGGGGSSd#..",
+      "..#dSSGGGGYYYYGGGGSSd#..",
+      "..#dSSGGGYWWWWYGGGSSd#..",
+      "..#dSSGGGGYYYYGGGGSSd#..",
+      "..#dSSGGGGYyYyGGGGSSd#..",
+      "...#ddSSGGGGGGGGSSdd#...",
+      "....#dSSGGGGGGGGSSd#....",
+      ".....#dSSS####SSSd#.....",
+      ".....#dSS#....#SSd#.....",
+      "....#dSSd#....#dSSd#....",
+      "....#dddd#....#dddd#....",
+      "....######....######....",
+      "........................",
+      "........................"
     ],
     goblin: [
-      "....########....",
-      "...#CCCCCCCC#...",
-      ".###GGGGGGGG###.",
-      "#GGG#RGGGGR#GGG#",
-      ".##GGGGGGGGGG##.",
-      "...#GGGGGGGG#...",
-      "..#.########.#S.",
-      ".#C#CCCCCCCC#S#.",
-      "#CC#CCCCCCCC#S#.",
-      "#CY#CCCCCCCC##..",
-      ".##.#CCCCCC#....",
-      "....#GGGGGG#....",
-      "....#GG##GG#....",
-      "...#GG#..#GG#...",
-      "...#gG#..#gG#...",
-      "...####..####..."
+      "......############......",
+      ".....#CCCCCCCCCCCC#.....",
+      "...###gGGGGGllllGG###...",
+      ".##llGGGGGGGGGGGGGGll##.",
+      "#llGG#RRGGGGGGGGGRR#GGll",
+      ".##GG#W#GGGGGGGG#W#GG##.",
+      "...#GGGGGGW##WGGGGGG#...",
+      "....#gGGGGGGGGGGGGg#....",
+      "..##.#cccccccccccc#.##..",
+      ".#CC#CcCCCCCCCCCCcC#SS#.",
+      "#CCC#CcCCYYYYYYCCcC#SW#.",
+      "#CCY#CcCCCCCCCCCCcC#SS#.",
+      ".#CC#CccccccccccccC#.#..",
+      "..##.#CGGGGGGGGGGC#.....",
+      ".....#gGGGG##GGGGg#.....",
+      ".....#gGGG#..#GGGg#.....",
+      "....#ggGGg#..#gGGgg#....",
+      "....#gGGGg#..#gGGGg#....",
+      "....#gggg##..##gggg#....",
+      "....######....######....",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     skeleton: [
-      "....########....",
-      "...#WWWWWWWW#...",
-      "..#WW#CWW#CWW#..",
-      "..#WWWW##WWWW#..",
-      "...#WW#WW#WW#...",
-      "#W..########..##",
-      "#W#.#DDDDDD#.#B#",
-      ".#W##DWWWWd##BB#",
-      "..#W#DDDDDD#BBB#",
-      "...##DWWWWd#BB#.",
-      "....#DDDDDD###..",
-      "....#GGGGGG#....",
-      "....#WW##WW#....",
-      "....#WW##WW#....",
-      "...#WW#..#WW#...",
-      "...####..####..."
+      "......############......",
+      ".....#WWWWWWWWWWWW#.....",
+      "....#WWwwwwwwwwwwWW#....",
+      "...#WW##cCWWWWcC##WW#...",
+      "...#WW#CCCWWWWCCC#WW#...",
+      "...#WWw##WWWWWW##wWW#...",
+      "....#www#d#WW#d#www#....",
+      "#W...##############..###",
+      "#W#.#BBDDDDDDDDDDBB#.#b#",
+      ".#W##BBdWWWWWWWWdBB##bb#",
+      "..#W#BBDDDDWWDDDDBB#bbb#",
+      "...##BBdWWWWWWWWdBB#bb#.",
+      "....#BBDDDDYYDDDDBB###..",
+      ".....#DDDDDDDDDDDD#.....",
+      ".....#wWWw####wWWw#.....",
+      ".....#wWW#....#WWw#.....",
+      "....#wWWw#....#wWWw#....",
+      "....#WWWW#....#WWWW#....",
+      "....#dddd#....#dddd#....",
+      "....######....######....",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     golem: [
-      "...##########...",
-      "..#KKKKKKKKKK#..",
-      ".#Kk#O#KK#O#kK#.",
-      ".#KK#Y#KK#Y#KK#.",
-      ".#KKKKKKKKKKKK#.",
-      "##KK#OOOOOO#KK##",
-      "#KkK#OYYYYO#KkK#",
-      "#KKK#OORROO#KKK#",
-      "#KKKK#OOOO#KKKK#",
-      ".#KKKK#OO#KKKK#.",
-      ".##KKKKKKKKKK##.",
-      "...#KKKKKKKK#...",
-      "...#KKK##KKK#...",
-      "...#KK#..#KK#...",
-      "..#KKK#..#KKK#..",
-      "..#####..#####.."
+      "....################....",
+      "...#kKKKKKKKKKKKKKKk#...",
+      "..#kKsSSKKKKKKKKSSsKk#..",
+      ".#kKSs#OO#KKKK#OO#sSKk#.",
+      ".#kKKK#YY#KKKK#YY#KKKk#.",
+      ".#kKKKKKKKKKKKKKKKKKKk#.",
+      "##kKK##OOOOOOOOOO##KKk##",
+      "#kKsK#OOYYYYYYYYOO#KsKk#",
+      "#kKKK#OOYWWWWWWYOO#KKKk#",
+      "#kKKK#OOOYYYYYYOOO#KKKk#",
+      "#kKKKK#OOORRRROOO#KKKKk#",
+      ".#kKKKK##OOOOOO##KKKKk#.",
+      ".#kkKKKKKKKKKKKKKKKKkk#.",
+      "..##kKKKKKKKKKKKKKKk##..",
+      "....#kKKKK####KKKKk#....",
+      "....#kKKK#....#KKKk#....",
+      "...#kKKKk#....#kKKKk#...",
+      "...#kkKKk#....#kKKkk#...",
+      "...#kkkkk#....#kkkkk#...",
+      "...#######....#######...",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     darkMage: [
-      ".....######.....",
-      "....#PPPPPP#....",
-      "...#PppppppP#...",
-      "..#PPPPPPPPPP#..",
-      "..#PDDDDDDDDP#..",
-      "..#PD#R##R#DP#..",
-      "...#PDDDDDDP#...",
-      "..##PPPPPPPP##R.",
-      ".#pp#PPPPPP#p#C#",
-      "#PPP#PPCCPP#P#R#",
-      ".##.#PPPPPP#.#D.",
-      "....#PPPPPP#.#..",
-      "....#PP##PP#....",
-      "...#PP#..#PP#...",
-      "...#DD#..#DD#...",
-      "...####..####..."
+      "........########........",
+      ".......#PPPPPPPP#.......",
+      "......#PppppppppP#......",
+      ".....#PppmmmmmpppP#.....",
+      "...##PPPPPPPPPPPPPP##...",
+      "..#PPPPPPPPPPPPPPPPPP#..",
+      "...#PPDDDDDDDDDDDDPP#...",
+      "...#PPD#RRDDDD#RRDPP#...",
+      "...#PPD#WYDDDD#WYDPP#...",
+      "....#PD#DDDDDDDDDDP#....",
+      "..##.#PPPPPPPPPPPP#.##..",
+      ".#pp#PPPPmCCCCmPPPP#CC#.",
+      "#PPP#PPPmCCWWCCmPPP#CR#.",
+      "#PPP#PPPPmCCCCmPPPP#DD#.",
+      ".#p#.#PPPPPPPPPPPP#.#D#.",
+      "..#..#PPPPPPPPPPPP#..#..",
+      ".....#PPPPYYYYPPPP#.....",
+      ".....#PPP##PP##PPP#.....",
+      "....#PPPD#....#DPPP#....",
+      "....#DDDD#....#DDDD#....",
+      "....######....######....",
+      "........................",
+      "........................",
+      "........................"
     ],
     bossDragon: [
-      ".##..........##.",
-      "#YY#...##...#YY#",
-      ".#YY##PPPP##YY#.",
-      "#P#PPPPPPPPPP#P#",
-      "#PP#PRPPPPRP#PP#",
-      "#PPP#PPPPPP#PPP#",
-      "#PP##PORROP##PP#",
-      "#P#PPPPPPPPPP#P#",
-      ".#PPPPYYYYPPPP#.",
-      "..#PPPYYYYPPP#..",
-      "..#PPPPPPPPPP#..",
-      ".#PPPPPPPPPPPP#.",
-      ".#PPP#PPPP#PPP#.",
-      "..#PP#....#PP#..",
-      ".#PPP#....#PPP#.",
-      ".#####....#####."
+      ".###................###.",
+      "#YYY#.....####.....#YYY#",
+      "#yYY##...#dPPd#...##YYy#",
+      ".#yYY##.#dPPPPd#.#YYy#..",
+      "#P#dPPPPPPPPPPPPPPPPd#P#",
+      "#PP#dPP#RYPPPPYR#PPd#PP#",
+      "#PPP#dP#WYPPPPYW#Pd#PPP#",
+      "#PPPd#PPPPPPPPPPPP#dPPP#",
+      "#PP##dPP#OORRRROO#PPd##P",
+      "#P#dPPPP#OYWWWWYO#PPPPd#",
+      ".#dPPPPPPYYYYYYYYPPPPPd#",
+      "..#dPPPPPPYYYYYYPPPPPd#.",
+      "..#dPPPPPPPPPPPPPPPPd#..",
+      ".#dPPPPPPPYYYYPPPPPPPd#.",
+      ".#dPPPPP##YYYY##PPPPPd#.",
+      ".#dPPPP#.#PPPP#.#PPPPd#.",
+      "..#dPP#..#PPPP#..#PPd#..",
+      "..#dPPP#.#dPPd#.#PPPd#..",
+      "..#ddPPd##dddd##dPPdd#..",
+      "...######......######...",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ]
   };
 
@@ -1402,7 +1536,8 @@
     turnPhaseState: "PLAYER_WAIT", // PLAYER_WAIT | PLAYER_ACT | ULT_CUTIN | ENEMY_ACT
     activeEnemyUid: null,
     hoverCell: null,
-    screenMode: "normal", // normal | wide | theater
+    screenMode: "normal", // normal | cockpit | wide | theater
+    cockpitDrawerOpen: false,
     ultCutin: null,
     ultFieldEffects: [],
     comboEffects: [],
@@ -1669,6 +1804,9 @@
   const dom = {
     headerMascot: document.getElementById("header-mascot"),
     difficultyChip: document.getElementById("difficulty-chip"),
+    btnCockpitMode: document.getElementById("btn-cockpit-mode"),
+    btnCockpitRules: document.getElementById("btn-cockpit-rules"),
+    btnDeckCockpit: document.getElementById("btn-deck-cockpit"),
     btnScreenMode: document.getElementById("btn-screen-mode"),
     btnPause: document.getElementById("btn-pause"),
     btnMute: document.getElementById("btn-mute"),
@@ -1735,37 +1873,78 @@
   };
 
   const battleCtx = dom.battleCanvas.getContext("2d");
+  dom.battleCanvas.width = BOARD_GEOM.canvasW * CANVAS_HD_SCALE;
+  dom.battleCanvas.height = BOARD_GEOM.canvasH * CANVAS_HD_SCALE;
 
-  function drawPixelSpriteWithStride(ctx, spriteId, originX, originY, pixelSize, flipX, flashWhite, stridePx) {
+  const SPRITE_CACHE = new Map();
+
+  function getBakedSpriteCanvas(spriteId, flipX, flashWhite, strideDir) {
+    const cacheKey = `${spriteId}|${flipX ? 1 : 0}|${flashWhite ? 1 : 0}|${strideDir}`;
+    if (SPRITE_CACHE.has(cacheKey)) {
+      return SPRITE_CACHE.get(cacheKey);
+    }
+
     const grid = PIXEL_GRIDS[spriteId];
     const palette = PIXEL_PALETTES[spriteId];
-    if (!grid || !palette) return;
-    for (let r = 0; r < grid.length; r += 1) {
+    if (!grid || !palette) return null;
+
+    const TEXEL = 4;
+    const rows = grid.length;
+    const cols = grid[0] ? grid[0].length : 24;
+    const offscreen = document.createElement("canvas");
+    offscreen.width = cols * TEXEL;
+    offscreen.height = rows * TEXEL;
+    const octx = offscreen.getContext("2d");
+    const strideTexel = strideDir * 2;
+
+    for (let r = 0; r < rows; r += 1) {
       const row = grid[r];
+      const prevRow = r > 0 ? grid[r - 1] : null;
       for (let c = 0; c < row.length; c += 1) {
         const key = row[c];
         if (key === ".") continue;
         const color = flashWhite ? "#ffffff" : palette[key];
         if (!color) continue;
         const drawCol = flipX ? row.length - 1 - c : c;
-        let rowOffsetX = 0;
-        let rowOffsetY = 0;
-        if (stridePx !== 0 && r >= 13) {
-          const isLeftHalf = drawCol < 8;
-          rowOffsetX = isLeftHalf ? stridePx : -stridePx;
-          if (r >= 14) {
-            rowOffsetY = isLeftHalf ? (stridePx > 0 ? -1.5 : 0) : stridePx > 0 ? 0 : -1.5;
+        let ox = 0;
+        let oy = 0;
+        if (strideDir !== 0 && r >= 18) {
+          const isLeftHalf = drawCol < cols / 2;
+          ox = isLeftHalf ? strideTexel : -strideTexel;
+          if (r >= 20) {
+            oy = isLeftHalf ? (strideDir > 0 ? -2 : 0) : strideDir > 0 ? 0 : -2;
           }
         }
-        ctx.fillStyle = color;
-        ctx.fillRect(
-          Math.round(originX + drawCol * pixelSize + rowOffsetX),
-          Math.round(originY + r * pixelSize + rowOffsetY),
-          Math.ceil(pixelSize),
-          Math.ceil(pixelSize)
-        );
+        const px = drawCol * TEXEL + ox;
+        const py = r * TEXEL + oy;
+        octx.fillStyle = color;
+        octx.fillRect(px, py, TEXEL, TEXEL);
+
+        // 비외곽선 상단 픽셀에 1-texel 상부광 베벨을 입혀 HD-2D 입체감 강화
+        if (!flashWhite && key !== "#") {
+          const topKey = prevRow ? prevRow[c] : ".";
+          if (topKey === "#" || topKey === ".") {
+            octx.fillStyle = "rgba(255, 255, 255, 0.14)";
+            octx.fillRect(px, py, TEXEL, 1);
+          }
+        }
       }
     }
+
+    SPRITE_CACHE.set(cacheKey, offscreen);
+    return offscreen;
+  }
+
+  function drawPixelSpriteWithStride(ctx, spriteId, originX, originY, pixelSize, flipX, flashWhite, stridePx) {
+    const strideDir = stridePx > 0 ? 1 : stridePx < 0 ? -1 : 0;
+    const baked = getBakedSpriteCanvas(spriteId, flipX, flashWhite, strideDir);
+    if (!baked) return;
+    const drawW = 16 * pixelSize;
+    const drawH = 16 * pixelSize;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(baked, Math.round(originX), Math.round(originY), Math.round(drawW), Math.round(drawH));
+    ctx.imageSmoothingEnabled = prevSmooth;
   }
 
   function drawPixelSprite(ctx, spriteId, originX, originY, pixelSize, flipX = false, flashWhite = false) {
@@ -1773,9 +1952,15 @@
   }
 
   function renderHeaderMascot() {
+    dom.headerMascot.width = 44 * CANVAS_HD_SCALE;
+    dom.headerMascot.height = 44 * CANVAS_HD_SCALE;
     const ctx = dom.headerMascot.getContext("2d");
+    ctx.setTransform(CANVAS_HD_SCALE, 0, 0, CANVAS_HD_SCALE, 0, 0);
     ctx.clearRect(0, 0, 44, 44);
-    ctx.fillStyle = "#eff6ff";
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 44);
+    bgGrad.addColorStop(0, "#eff6ff");
+    bgGrad.addColorStop(1, "#dbeafe");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 44, 44);
     drawPixelSprite(ctx, getSelectedHero().id, 6, 6, 2, false);
   }
@@ -1799,11 +1984,15 @@
 
       const portrait = document.createElement("canvas");
       portrait.className = "hero-portrait";
-      portrait.width = 34;
-      portrait.height = 34;
+      portrait.width = 34 * CANVAS_HD_SCALE;
+      portrait.height = 34 * CANVAS_HD_SCALE;
       portrait.setAttribute("aria-hidden", "true");
       const pCtx = portrait.getContext("2d");
-      pCtx.fillStyle = locked ? "#f3e8ff" : "#f8fafc";
+      pCtx.setTransform(CANVAS_HD_SCALE, 0, 0, CANVAS_HD_SCALE, 0, 0);
+      const pGrad = pCtx.createLinearGradient(0, 0, 0, 34);
+      pGrad.addColorStop(0, locked ? "#faf5ff" : "#f8fafc");
+      pGrad.addColorStop(1, locked ? "#e9d5ff" : "#e2e8f0");
+      pCtx.fillStyle = pGrad;
       pCtx.fillRect(0, 0, 34, 34);
       drawPixelSprite(pCtx, locked ? "lockedHero" : hero.id, 1, 1, 2, false);
 
@@ -3539,24 +3728,50 @@
   }
 
   function applyScreenModeDOM() {
-    document.body.classList.toggle("screen-wide", visual.screenMode === "wide");
-    document.body.classList.toggle("screen-theater", visual.screenMode === "theater");
+    const isCockpit = visual.screenMode === "cockpit";
+    const isWide = visual.screenMode === "wide";
+    const isTheater = visual.screenMode === "theater";
+    const isExpandedConsole = isCockpit || isTheater;
+    if (!isExpandedConsole) {
+      visual.cockpitDrawerOpen = false;
+    }
+
+    document.body.classList.toggle("screen-cockpit", isCockpit);
+    document.body.classList.toggle("screen-wide", isWide);
+    document.body.classList.toggle("screen-theater", isTheater);
+    document.body.classList.toggle("cockpit-drawer-open", isExpandedConsole && visual.cockpitDrawerOpen);
+
+    if (dom.btnCockpitMode) {
+      dom.btnCockpitMode.textContent = isCockpit ? "부분 전체화면 해제 (G)" : "부분 전체화면 (G)";
+      dom.btnCockpitMode.setAttribute("aria-pressed", isCockpit ? "true" : "false");
+    }
+    if (dom.btnDeckCockpit) {
+      dom.btnDeckCockpit.textContent = isCockpit ? "⛶ 기본 화면 복귀 (G)" : "⛶ 조작 전체화면 (G)";
+      dom.btnDeckCockpit.setAttribute("aria-pressed", isCockpit ? "true" : "false");
+    }
+    if (dom.btnCockpitRules) {
+      dom.btnCockpitRules.hidden = !isExpandedConsole;
+      dom.btnCockpitRules.setAttribute("aria-expanded", isExpandedConsole && visual.cockpitDrawerOpen ? "true" : "false");
+      dom.btnCockpitRules.textContent = visual.cockpitDrawerOpen ? "규칙·전적 닫기 (I)" : "규칙·전적 (I)";
+    }
     if (dom.btnScreenMode) {
-      const label =
-        visual.screenMode === "wide"
-          ? "화면: 와이드 확대 (F)"
-          : visual.screenMode === "theater"
-          ? "화면: 전체화면 몰입 (F)"
-          : "화면: 기본 (F)";
+      const label = isCockpit
+        ? "화면: 부분 전체화면 (F)"
+        : isWide
+        ? "화면: 와이드 확대 (F)"
+        : isTheater
+        ? "화면: 전체화면 몰입 (F)"
+        : "화면: 기본 (F)";
       dom.btnScreenMode.textContent = label;
       dom.btnScreenMode.setAttribute("aria-pressed", visual.screenMode !== "normal" ? "true" : "false");
     }
   }
 
-  function cycleScreenMode() {
-    const order = ["normal", "wide", "theater"];
-    const nextIdx = (order.indexOf(visual.screenMode) + 1) % order.length;
-    visual.screenMode = order[nextIdx];
+  function setScreenMode(nextMode) {
+    visual.screenMode = nextMode;
+    if (nextMode !== "cockpit" && nextMode !== "theater") {
+      visual.cockpitDrawerOpen = false;
+    }
     applyScreenModeDOM();
 
     if (visual.screenMode === "theater") {
@@ -3574,10 +3789,32 @@
     }
 
     const modeName =
-      visual.screenMode === "wide" ? "와이드 확대" : visual.screenMode === "theater" ? "전체화면 몰입" : "기본";
+      visual.screenMode === "cockpit"
+        ? "부분 전체화면 (조작 포함)"
+        : visual.screenMode === "wide"
+        ? "와이드 확대"
+        : visual.screenMode === "theater"
+        ? "전체화면 몰입 (조작 포함)"
+        : "기본";
     match.lastLog = `화면 크기를 [${modeName}] 모드로 전환했습니다.`;
     renderBattleStage();
     syncAllUI();
+  }
+
+  function toggleCockpitMode() {
+    setScreenMode(visual.screenMode === "cockpit" ? "normal" : "cockpit");
+  }
+
+  function toggleCockpitDrawer() {
+    if (visual.screenMode !== "cockpit" && visual.screenMode !== "theater") return;
+    visual.cockpitDrawerOpen = !visual.cockpitDrawerOpen;
+    applyScreenModeDOM();
+  }
+
+  function cycleScreenMode() {
+    const order = ["normal", "cockpit", "wide", "theater"];
+    const nextIdx = (order.indexOf(visual.screenMode) + 1) % order.length;
+    setScreenMode(order[nextIdx]);
   }
 
   function updateTurnPhaseDOM(customEnemyText = null) {
@@ -3929,9 +4166,9 @@
    * 12. 5×12 2D 전술 그리드 · 다중 적 · 특수 타일 · 무기/방패 · VFX 렌더러
    * ========================================================================= */
   function drawHpBar(ctx, x, y, w, h, current, lagCurrent, max, fillColor) {
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#020617";
     ctx.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
-    ctx.fillStyle = "#334155";
+    ctx.fillStyle = "#1e293b";
     ctx.fillRect(x, y, w, h);
     if (max > 0 && lagCurrent > current) {
       const lagRatio = Math.max(0, Math.min(1, lagCurrent / max));
@@ -3939,8 +4176,13 @@
       ctx.fillRect(x, y, Math.round(w * lagRatio), h);
     }
     const ratio = max > 0 ? Math.max(0, Math.min(1, current / max)) : 0;
-    ctx.fillStyle = fillColor;
-    ctx.fillRect(x, y, Math.round(w * ratio), h);
+    const fillW = Math.round(w * ratio);
+    if (fillW > 0) {
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(x, y, fillW, h);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.fillRect(x, y, fillW, Math.max(1, Math.floor(h * 0.34)));
+    }
   }
 
   function computeUnitPoseTransform(anim, unitId, clockMs, reduce, isPaused) {
@@ -4065,53 +4307,104 @@
     ctx.rotate(swingAngle);
 
     if (unitId === "otter") {
+      // 파도 검기 워블레이드 (이중 베벨 + 황금 코등이)
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-2, -18, 5, 18);
+      ctx.fillRect(-2.5, -20, 6, 22);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#0284c7";
+      ctx.fillRect(-1.5, -19, 4, 15);
+      ctx.fillStyle = swingActive ? "#bae6fd" : "#7dd3fc";
+      ctx.fillRect(0.5, -18, 2, 13);
       ctx.fillStyle = "#facc15";
-      ctx.fillRect(-4, -3, 9, 3);
-      ctx.fillStyle = swingActive ? "#ffffff" : "#38bdf8";
-      ctx.fillRect(-1, -17, 3, 14);
+      ctx.fillRect(-5, -4, 11, 3);
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(-3.5, -3.5, 8, 1.5);
     } else if (unitId === "cat") {
+      // 쌍단검 쿠나이
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-2, -16, 5, 16);
-      ctx.fillStyle = swingActive ? "#ffffff" : "#facc15";
-      ctx.fillRect(-1, -15, 3, 13);
+      ctx.fillRect(-2.5, -18, 5, 18);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#eab308";
+      ctx.fillRect(-1.5, -17, 3, 13);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, -16, 1.2, 11);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-3.5, -4, 7, 2.5);
     } else if (unitId === "slime") {
-      const pulse = Math.sin(clockMs / 150) * 1.5;
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(4, -8 + pulse, 8, 8);
+      // 부유 마법 연성 구슬
+      const pulse = Math.sin(clockMs / 150) * 1.8;
+      ctx.fillStyle = swingActive ? "rgba(167, 243, 208, 0.55)" : "rgba(52, 211, 153, 0.35)";
+      ctx.beginPath();
+      ctx.arc(8, -4 + pulse, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#064e3b";
+      ctx.beginPath();
+      ctx.arc(8, -4 + pulse, 4.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = swingActive ? "#ffffff" : "#34d399";
-      ctx.fillRect(5, -7 + pulse, 6, 6);
+      ctx.beginPath();
+      ctx.arc(8, -4 + pulse, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(6.5, -6 + pulse, 1.8, 1.8);
     } else if (unitId === "dragonKnight") {
+      // 진홍 화염 용창 (삼지창날 + 코어 보석)
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-1.5, -22, 4, 24);
-      ctx.fillStyle = swingActive ? "#ffffff" : "#fb923c";
-      ctx.fillRect(-2.5, -21, 6, 8);
+      ctx.fillRect(-2, -24, 4.5, 26);
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(-1, -13, 2.5, 14);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#ea580c";
+      ctx.beginPath();
+      ctx.moveTo(0, -26);
+      ctx.lineTo(-4.5, -14);
+      ctx.lineTo(4.5, -14);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = "#facc15";
-      ctx.fillRect(-1, -19, 3, 5);
+      ctx.fillRect(-1.5, -19, 3, 5);
     } else if (unitId === "celestialFox") {
+      // 성각 보주 지팡이
       const pulse = Math.sin(clockMs / 160) * 1.5;
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-1, -21, 3, 22);
+      ctx.fillRect(-1.5, -22, 3.5, 23);
       ctx.fillStyle = "#facc15";
-      ctx.fillRect(-3.5, -23 + pulse, 8, 4);
+      ctx.fillRect(-4.5, -24 + pulse, 9, 4);
       ctx.fillStyle = swingActive ? "#ffffff" : "#e879f9";
-      ctx.fillRect(-2.5, -22 + pulse, 6, 6);
+      ctx.beginPath();
+      ctx.arc(0, -20 + pulse, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-1.2, -22 + pulse, 2, 2);
     } else if (unitId === "skeleton") {
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-1.5, -23, 4, 25);
-      ctx.fillStyle = swingActive ? "#ffffff" : "#38bdf8";
-      ctx.fillRect(-2.5, -22, 6, 8);
+      ctx.fillRect(-2, -24, 4.5, 26);
+      ctx.fillStyle = swingActive ? "#ffffff" : "#2563eb";
+      ctx.beginPath();
+      ctx.moveTo(0, -25);
+      ctx.lineTo(-4, -15);
+      ctx.lineTo(4, -15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillRect(-1, -21, 2, 5);
     } else if (unitId === "darkMage") {
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-1.5, -20, 4, 22);
+      ctx.fillRect(-1.5, -21, 4, 23);
+      ctx.fillStyle = "rgba(232, 121, 249, 0.35)";
+      ctx.beginPath();
+      ctx.arc(0.5, -20, 6.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#e879f9";
-      ctx.fillRect(-3, -22, 7, 7);
+      ctx.beginPath();
+      ctx.arc(0.5, -20, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-0.5, -21.5, 2, 2);
     } else if (unitId === "goblin") {
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-1.5, -14, 4, 14);
+      ctx.fillRect(-2, -15, 4.5, 16);
       ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(-1, -13, 2.5, 10);
+      ctx.fillRect(-1, -14, 2.5, 11);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0.2, -13, 1.2, 9);
     }
     ctx.restore();
   }
@@ -4121,34 +4414,71 @@
     const sx = centerX + dir * 16;
     const sy = centerY + 1;
     if (isHeroBarrier) {
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
+      // 반투명 아케인 돔 + 문장 실드
+      const auraColor = unitId === "celestialFox" ? "rgba(232, 121, 249, 0.25)" : "rgba(56, 189, 248, 0.22)";
+      ctx.fillStyle = auraColor;
       ctx.beginPath();
-      ctx.arc(centerX + dir * 2, centerY, 24, -Math.PI * 0.45, Math.PI * 0.45, dir < 0);
+      ctx.arc(centerX + dir * 3, centerY, 24, -Math.PI * 0.48, Math.PI * 0.48, dir < 0);
+      ctx.fill();
+
+      ctx.strokeStyle = unitId === "celestialFox" ? "#f0abfc" : "#7dd3fc";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(centerX + dir * 3, centerY, 24, -Math.PI * 0.48, Math.PI * 0.48, dir < 0);
       ctx.stroke();
 
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(sx - 4, sy - 9, 8, 17);
-      ctx.fillStyle = unitId === "otter" ? "#facc15" : "#38bdf8";
-      ctx.fillRect(sx - 3, sy - 8, 6, 15);
+      ctx.fillRect(sx - 5, sy - 10, 9, 19);
+      ctx.fillStyle = unitId === "otter" ? "#facc15" : unitId === "celestialFox" ? "#e879f9" : "#38bdf8";
+      ctx.fillRect(sx - 4, sy - 9, 7, 17);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx - 2, sy - 7, 3, 10);
     } else {
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(sx - 4, sy - 8, 8, 15);
-      ctx.fillStyle = unitId === "goblin" ? "#78350f" : "#1e40af";
-      ctx.fillRect(sx - 3, sy - 7, 6, 13);
+      ctx.fillRect(sx - 4.5, sy - 8.5, 9, 16);
+      ctx.fillStyle = unitId === "goblin" ? "#92400e" : "#1d4ed8";
+      ctx.fillRect(sx - 3.5, sy - 7.5, 7, 14);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(sx - 1.5, sy - 5, 3, 9);
     }
     ctx.restore();
   }
 
   function drawDragonWings(ctx, centerX, centerY, dir, clockMs, reduce) {
-    const flap = reduce ? 0 : Math.sin(clockMs / 150) * 4;
+    const flap = reduce ? 0 : Math.sin(clockMs / 150) * 4.5;
     const backDir = -dir;
     ctx.save();
     ctx.translate(centerX + backDir * 10, centerY - 6);
-    ctx.fillStyle = "#4c1d95";
-    ctx.fillRect(backDir * 4 - 7, -11 + flap, 14, 9);
-    ctx.fillStyle = "#f43f5e";
-    ctx.fillRect(backDir * 8 - 4, -14 + flap * 1.2, 6, 4);
+    ctx.fillStyle = "#2e1065";
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.lineTo(backDir * 17, -14 + flap);
+    ctx.lineTo(backDir * 12, -2 + flap * 0.7);
+    ctx.lineTo(backDir * 5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#f43f5e";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(backDir * 15 - 1.5, -15 + flap, 3, 3);
+    ctx.restore();
+  }
+
+  function drawUnitFootAura(ctx, cx, shadowY, color, glowAlpha, radiusX) {
+    ctx.save();
+    ctx.globalAlpha = glowAlpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, shadowY, radiusX, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffffff";
+    ctx.globalAlpha = glowAlpha * 0.55;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(cx, shadowY, Math.max(6, radiusX - 4), 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -4160,9 +4490,22 @@
     const cx = Math.round(centerX + tf.offsetX);
 
     const jumpShrink = Math.max(0.45, 1 - Math.abs(tf.offsetY) / 48);
-    const shadowW = Math.round(spritePxW * 0.78 * jumpShrink);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.5)";
-    ctx.fillRect(Math.round(cx - shadowW / 2), Math.round(centerY + 15), shadowW, 5);
+    const shadowW = Math.round(spritePxW * 0.84 * jumpShrink);
+    const shadowY = Math.round(centerY + 17);
+    const shGrad = ctx.createRadialGradient(cx, shadowY, 2, cx, shadowY, Math.max(8, shadowW * 0.6));
+    shGrad.addColorStop(0, "rgba(2, 6, 23, 0.62)");
+    shGrad.addColorStop(1, "rgba(2, 6, 23, 0)");
+    ctx.fillStyle = shGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, shadowY, shadowW * 0.56, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 발밑 원소·버프 오라 링 (각진 사각 테두리 대체)
+    const auraPulse = reduce || isPaused ? 0.8 : 0.65 + 0.3 * Math.sin(clockMs / 170);
+    if (opts.backstabReady) drawUnitFootAura(ctx, cx, shadowY, "#facc15", auraPulse, 19);
+    if (opts.heroRageAura) drawUnitFootAura(ctx, cx, shadowY, "#f97316", auraPulse, 21);
+    else if (opts.tidalAura) drawUnitFootAura(ctx, cx, shadowY, "#38bdf8", auraPulse, 20);
+    if (opts.phase2Aura) drawUnitFootAura(ctx, cx, shadowY, "#f43f5e", auraPulse, 23);
 
     ctx.save();
     ctx.translate(cx, footY);
@@ -4171,28 +4514,6 @@
 
     if (spriteId === "bossDragon") {
       drawDragonWings(ctx, 0, -spritePxH / 2, facing, clockMs, reduce || isPaused);
-    }
-
-    if (opts.backstabReady) {
-      ctx.strokeStyle = "#facc15";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-spritePxW / 2 - 2, -spritePxH - 2, spritePxW + 4, spritePxH + 4);
-    }
-
-    if (opts.heroRageAura) {
-      ctx.strokeStyle = "#f97316";
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(-spritePxW / 2 - 3, -spritePxH - 3, spritePxW + 6, spritePxH + 6);
-    } else if (opts.tidalAura) {
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-spritePxW / 2 - 3, -spritePxH - 3, spritePxW + 6, spritePxH + 6);
-    }
-
-    if (opts.phase2Aura) {
-      ctx.strokeStyle = "#f43f5e";
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(-spritePxW / 2 - 3, -spritePxH - 3, spritePxW + 6, spritePxH + 6);
     }
 
     drawPixelSpriteWithStride(ctx, spriteId, -spritePxW / 2, -spritePxH, pixelSize, facing < 0, flashWhite, tf.stridePx);
@@ -4208,33 +4529,124 @@
     ctx.restore();
 
     if (opts.stunned && !reduce) {
-      for (let i = 0; i < 2; i += 1) {
-        const ang = clockMs / 180 + i * Math.PI;
-        const sx = Math.round(cx + Math.cos(ang) * 14);
-        const sy = Math.round(footY - spritePxH - 7 + Math.sin(ang) * 3);
+      for (let i = 0; i < 3; i += 1) {
+        const ang = clockMs / 160 + (i * Math.PI * 2) / 3;
+        const sx = Math.round(cx + Math.cos(ang) * 15);
+        const sy = Math.round(footY - spritePxH - 6 + Math.sin(ang) * 3.5);
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(sx - 3, sy - 3, 6, 6);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = "#facc15";
-        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }
 
-  function drawStageWallDecor(ctx, W, stage, clockMs, reduce) {
-    // 5×12 캔버스 상단 벽면 횃불 및 지형 문양
-    const flicker = reduce ? 0 : Math.floor(clockMs / 160) % 2;
+  function drawStageWallDecor(ctx, W, H, stage, clockMs, reduce) {
+    // 1) 고화질 다층 하늘/벽면 그라데이션
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, 64);
+    wallGrad.addColorStop(0, stage.skyTop);
+    wallGrad.addColorStop(1, stage.floorSub);
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, W, 64);
+
+    const floorBgGrad = ctx.createLinearGradient(0, 64, 0, H);
+    floorBgGrad.addColorStop(0, stage.skyBottom);
+    floorBgGrad.addColorStop(1, "#090d16");
+    ctx.fillStyle = floorBgGrad;
+    ctx.fillRect(0, 64, W, H - 64);
+
+    // 2) 스테이지 바이옴별 건축·풍경 실루엣
+    ctx.save();
+    if (stage.stageNumber === 1) {
+      // 비취 숲 관문: 울창한 수목 실루엣 + 대각선 햇살 광줄기
+      ctx.fillStyle = "rgba(6, 78, 59, 0.52)";
+      for (let bx = 18; bx < W; bx += 54) {
+        const trunkH = 26 + ((bx * 7) % 16);
+        ctx.beginPath();
+        ctx.arc(bx, 58 - trunkH * 0.4, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(167, 243, 208, 0.08)";
+      [90, 290, 520, 690].forEach((rx) => {
+        ctx.beginPath();
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx + 28, 0);
+        ctx.lineTo(rx + 74, 64);
+        ctx.lineTo(rx + 42, 64);
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else if (stage.stageNumber === 2) {
+      // 해골 회랑: 고딕 석조 아치 + 쇠사슬
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+      ctx.lineWidth = 2;
+      for (let ax = 48; ax < W - 40; ax += 96) {
+        ctx.beginPath();
+        ctx.arc(ax, 60, 28, Math.PI, 0);
+        ctx.stroke();
+      }
+    } else if (stage.stageNumber === 3) {
+      // 용암 대장간: 용암 낙수 균열 + 붉은 열기 글로우
+      ctx.fillStyle = "rgba(251, 146, 60, 0.18)";
+      [140, 390, 640].forEach((lx) => {
+        ctx.fillRect(lx - 4, 8, 8, 56);
+        ctx.fillStyle = "rgba(254, 240, 138, 0.35)";
+        ctx.fillRect(lx - 1.5, 10, 3, 52);
+        ctx.fillStyle = "rgba(251, 146, 60, 0.18)";
+      });
+    } else if (stage.stageNumber === 4) {
+      // 어둠의 첨탑: 첨탑 스테인드글라스 아치 + 비전 룬
+      ctx.fillStyle = "rgba(192, 132, 252, 0.14)";
+      for (let sx = 75; sx < W - 50; sx += 110) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 12);
+        ctx.lineTo(sx + 12, 32);
+        ctx.lineTo(sx + 12, 60);
+        ctx.lineTo(sx - 12, 60);
+        ctx.lineTo(sx - 12, 32);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      // 심연의 용왕성: 진홍 일식(Eclipse) 아우라 + 흑요석 기둥
+      const ecGrad = ctx.createRadialGradient(390, 48, 8, 390, 48, 130);
+      ecGrad.addColorStop(0, "rgba(244, 63, 94, 0.38)");
+      ecGrad.addColorStop(1, "rgba(244, 63, 94, 0)");
+      ctx.fillStyle = ecGrad;
+      ctx.fillRect(240, 0, 300, 64);
+    }
+
+    // 석조 성벽 줄눈 & 횃불 글로우
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+    for (let x = 28; x < W - 20; x += 68) {
+      ctx.fillRect(x, 57, 38, 2);
+    }
+    const flicker = reduce ? 0 : Math.sin(clockMs / 130) * 1.4;
     [10, 256, 520, 766].forEach((tx) => {
+      const glow = ctx.createRadialGradient(tx + 0.5, 21, 1, tx + 0.5, 21, 20 + flicker * 2);
+      glow.addColorStop(0, stage.accentTorch);
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(tx + 0.5, 21, 22, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(tx - 2, 24, 5, 16);
       ctx.fillStyle = stage.accentTorch;
-      ctx.fillRect(tx - 3, 18 - flicker, 7, 7);
+      ctx.beginPath();
+      ctx.arc(tx + 0.5, 21 - flicker * 0.4, 4, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(tx - 1, 20 - flicker, 3, 3);
+      ctx.beginPath();
+      ctx.arc(tx + 0.5, 21 - flicker * 0.4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
     });
-    for (let x = 28; x < W - 20; x += 68) {
-      ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
-      ctx.fillRect(x, 56, 36, 3);
-    }
+    ctx.restore();
   }
 
   function drawUltimateFieldEffects(ctx, W, H) {
@@ -4245,79 +4657,100 @@
       ctx.globalAlpha = alpha;
 
       if (fx.heroId === "otter") {
-        const waveX = Math.round(-60 + p * (W + 120));
-        ctx.fillStyle = "#0284c7";
-        ctx.fillRect(waveX - 48, 64, 96, H - 64);
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(waveX - 24, 64, 48, H - 64);
+        const waveX = Math.round(-70 + p * (W + 140));
+        const waveGrad = ctx.createLinearGradient(waveX - 44, 0, waveX + 26, 0);
+        waveGrad.addColorStop(0, "rgba(2, 132, 199, 0)");
+        waveGrad.addColorStop(0.55, "rgba(14, 165, 233, 0.72)");
+        waveGrad.addColorStop(1, "#bae6fd");
+        ctx.fillStyle = waveGrad;
+        ctx.fillRect(waveX - 44, 64, 70, H - 64);
         ctx.fillStyle = "#ffffff";
-        for (let wy = 70; wy < H - 10; wy += 24) {
-          ctx.fillRect(waveX + 18, wy, 12, 10);
+        for (let wy = 72; wy < H - 12; wy += 20) {
+          ctx.beginPath();
+          ctx.arc(waveX + 24, wy, 7, 0, Math.PI * 2);
+          ctx.fill();
         }
         fx.targets.forEach((t) => {
-          ctx.fillStyle = "#bae6fd";
-          ctx.fillRect(Math.round(t.x - 14), 64, 28, Math.round(t.y - 64));
+          const pGrad = ctx.createLinearGradient(0, 64, 0, t.y);
+          pGrad.addColorStop(0, "rgba(56, 189, 248, 0.2)");
+          pGrad.addColorStop(1, "rgba(186, 230, 253, 0.85)");
+          ctx.fillStyle = pGrad;
+          ctx.fillRect(Math.round(t.x - 16), 64, 32, Math.round(t.y - 64));
         });
       } else if (fx.heroId === "cat") {
         fx.targets.forEach((t) => {
           ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 5;
+          ctx.lineWidth = 6;
           ctx.beginPath();
-          ctx.moveTo(t.x - 12, 64);
-          ctx.lineTo(t.x + 10, (64 + t.y) * 0.5);
-          ctx.lineTo(t.x - 8, (64 + t.y) * 0.72);
+          ctx.moveTo(t.x - 14, 64);
+          ctx.lineTo(t.x + 12, (64 + t.y) * 0.45);
+          ctx.lineTo(t.x - 10, (64 + t.y) * 0.72);
           ctx.lineTo(t.x, t.y);
           ctx.stroke();
           ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.5;
           ctx.stroke();
         });
         ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.moveTo(30, 80);
-        ctx.lineTo(W - 30, H - 20);
-        ctx.moveTo(W - 30, 80);
-        ctx.lineTo(30, H - 20);
+        ctx.moveTo(26, 76);
+        ctx.lineTo(W - 26, H - 16);
+        ctx.moveTo(W - 26, 76);
+        ctx.lineTo(26, H - 16);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
         ctx.stroke();
       } else if (fx.heroId === "slime") {
         const cx = 390;
         const cy = 175;
-        ctx.strokeStyle = "#34d399";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 40 + p * 120, 0, Math.PI * 2);
-        ctx.stroke();
+        [0, 1].forEach((ring) => {
+          ctx.strokeStyle = ring === 0 ? "#34d399" : "#a7f3d0";
+          ctx.lineWidth = 3 - ring;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 36 + p * (115 + ring * 45), 0, Math.PI * 2);
+          ctx.stroke();
+        });
         fx.targets.forEach((t) => {
           ctx.strokeStyle = "#10b981";
-          ctx.lineWidth = 8;
+          ctx.lineWidth = 10;
           ctx.beginPath();
           ctx.moveTo(fx.heroPos.x, fx.heroPos.y);
           ctx.lineTo(t.x, t.y);
           ctx.stroke();
           ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 3.5;
           ctx.stroke();
         });
       } else if (fx.heroId === "dragonKnight") {
         fx.targets.forEach((t) => {
-          ctx.fillStyle = "rgba(249, 115, 22, 0.55)";
-          ctx.fillRect(Math.round(t.x - 18), 64, 36, Math.round(t.y - 64 + 14));
-          ctx.fillStyle = "#facc15";
-          ctx.fillRect(Math.round(t.x - 7), 64, 14, Math.round(t.y - 64 + 8));
+          const flameGrad = ctx.createLinearGradient(t.x - 20, 0, t.x + 20, 0);
+          flameGrad.addColorStop(0, "rgba(239, 68, 68, 0)");
+          flameGrad.addColorStop(0.5, "rgba(249, 115, 22, 0.85)");
+          flameGrad.addColorStop(1, "rgba(239, 68, 68, 0)");
+          ctx.fillStyle = flameGrad;
+          ctx.fillRect(Math.round(t.x - 24), 64, 48, Math.round(t.y - 64 + 14));
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(Math.round(t.x - 6), 64, 12, Math.round(t.y - 64 + 8));
         });
       } else {
         // celestialFox
-        ctx.fillStyle = "rgba(88, 28, 135, 0.42)";
+        ctx.fillStyle = "rgba(88, 28, 135, 0.45)";
         ctx.fillRect(0, 64, W, H - 64);
         ctx.strokeStyle = "#f0abfc";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.ellipse(390, 175, 110 + p * 180, 38 + p * 55, p * 0.6, 0, Math.PI * 2);
+        ctx.ellipse(390, 175, 115 + p * 185, 40 + p * 58, p * 0.65, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(390, 175, 85 + p * 150, 28 + p * 44, -p * 0.5, 0, Math.PI * 2);
         ctx.stroke();
         fx.targets.forEach((t) => {
           ctx.fillStyle = "#e879f9";
-          ctx.fillRect(Math.round(t.x - 12), 64, 24, Math.round(t.y - 64 + 14));
+          ctx.fillRect(Math.round(t.x - 13), 64, 26, Math.round(t.y - 64 + 14));
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(Math.round(t.x - 4), 64, 8, Math.round(t.y - 64 + 12));
         });
@@ -4333,16 +4766,23 @@
     const slideX = p < 0.22 ? -90 * (1 - p / 0.22) : p > 0.82 ? 70 * ((p - 0.82) / 0.18) : 0;
 
     ctx.save();
-    ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
+    ctx.fillStyle = "rgba(2, 6, 23, 0.82)";
     ctx.fillRect(0, 0, W, H);
 
-    // 상하 레터박스
+    // 상하 레터박스 + 골드 트림 라인
     ctx.fillStyle = "#020617";
     ctx.fillRect(0, 0, W, 36);
     ctx.fillRect(0, H - 36, W, 36);
+    ctx.fillStyle = c.accent;
+    ctx.fillRect(0, 35, W, 2);
+    ctx.fillRect(0, H - 37, W, 2);
 
-    // 대각선 에너지 컷인 배너
-    ctx.fillStyle = c.bg;
+    // 대각선 에너지 컷인 배너 (그라데이션)
+    const bannerGrad = ctx.createLinearGradient(0, 66, W, 238);
+    bannerGrad.addColorStop(0, "#020617");
+    bannerGrad.addColorStop(0.35, c.bg);
+    bannerGrad.addColorStop(1, "#020617");
+    ctx.fillStyle = bannerGrad;
     ctx.beginPath();
     ctx.moveTo(0, 92);
     ctx.lineTo(W, 66);
@@ -4356,20 +4796,26 @@
     ctx.stroke();
 
     // 고속 집중선
-    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-    for (let i = 0; i < 16; i += 1) {
-      const sy = 76 + i * 9;
-      const sx = ((i * 137 + Math.floor(p * 640)) % (W + 120)) - 120;
-      ctx.fillRect(sx, sy, 88 + (i % 3) * 36, 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
+    for (let i = 0; i < 18; i += 1) {
+      const sy = 74 + i * 8.5;
+      const sx = ((i * 137 + Math.floor(p * 680)) % (W + 120)) - 120;
+      ctx.fillRect(sx, sy, 92 + (i % 3) * 38, 2);
     }
 
-    // 좌측 대형 도트 영웅 클로즈업 (4.5x)
+    // 좌측 고화소 대형 도트 영웅 클로즈업 (4.5x + 원형 오라 글로우)
     const portraitX = Math.round(112 + slideX);
     const portraitY = 114;
-    ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
+    const pGlow = ctx.createRadialGradient(portraitX + 36, portraitY + 36, 8, portraitX + 36, portraitY + 36, 68);
+    pGlow.addColorStop(0, c.accent);
+    pGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = pGlow;
+    ctx.fillRect(portraitX - 32, portraitY - 32, 136, 136);
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
     ctx.fillRect(portraitX - 6, portraitY - 6, 84, 84);
     ctx.strokeStyle = "#facc15";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.strokeRect(portraitX - 6, portraitY - 6, 84, 84);
     drawPixelSprite(ctx, c.heroId, portraitX, portraitY, 4.5, false, p < 0.08);
 
@@ -4380,7 +4826,7 @@
     ctx.font = "800 11.5px Pretendard, sans-serif";
     ctx.fillText(`★ ULTIMATE CUT-IN · ${c.heroName} ★`, textX, 118);
 
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4.5;
     ctx.strokeStyle = "#020617";
     ctx.font = "800 24px Pretendard, sans-serif";
     ctx.strokeText(c.ultTitle, textX, 154);
@@ -4402,15 +4848,15 @@
       ctx.globalAlpha = alpha;
 
       if (fx.id === "twinFlash") {
-        // 십자 대폭발 + 거대 X자 듀얼 검기 섬광
+        // 십자 대폭발 + 거대 X자 듀얼 검기 섬광 + 충격 링
         const tx = fx.targetPos.x;
         const ty = fx.targetPos.y;
-        const span = 72 + p * 38;
-        ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
-        ctx.fillRect(Math.round(tx - 16), 64, 32, H - 64);
-        ctx.fillRect(19, Math.round(ty - 14), W - 38, 28);
+        const span = 76 + p * 42;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.36)";
+        ctx.fillRect(Math.round(tx - 18), 64, 36, H - 64);
+        ctx.fillRect(19, Math.round(ty - 15), W - 38, 30);
         ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 10;
+        ctx.lineWidth = 12;
         ctx.beginPath();
         ctx.moveTo(tx - span, ty - span * 0.55);
         ctx.lineTo(tx + span, ty + span * 0.55);
@@ -4423,24 +4869,32 @@
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 2;
         ctx.stroke();
+        ctx.strokeStyle = "#bae6fd";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 18 + p * 44, 0, Math.PI * 2);
+        ctx.stroke();
       } else if (fx.id === "mirageCyclone") {
-        // 3중 분신 잔상 + 전 행 관통 회오리 폭풍
+        // 3중 고화소 분신 잔상 + 전 행 관통 회오리 폭풍
         for (let m = 0; m < 3; m += 1) {
           ctx.save();
-          ctx.globalAlpha = alpha * (0.28 + m * 0.14);
+          ctx.globalAlpha = alpha * (0.3 + m * 0.14);
           const mx = fx.heroPos.x - fx.dir * (m + 1) * 28 - 18;
           const my = fx.heroPos.y - 26;
           drawPixelSprite(ctx, fx.heroId, mx, my, 2.2, fx.dir < 0, true);
           ctx.restore();
         }
         const rowY = fx.targetPos.y;
-        ctx.fillStyle = "rgba(45, 212, 191, 0.28)";
-        ctx.fillRect(19, Math.round(rowY - 20), W - 38, 40);
+        ctx.fillStyle = "rgba(45, 212, 191, 0.32)";
+        ctx.fillRect(19, Math.round(rowY - 21), W - 38, 42);
         ctx.strokeStyle = "#2dd4bf";
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(19, rowY);
         ctx.lineTo(W - 19, rowY);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
         ctx.stroke();
         for (let r = 0; r < 6; r += 1) {
           const rx = ((r * 130 + p * 540) % (W - 60)) + 30;
@@ -4451,15 +4905,19 @@
           ctx.stroke();
         }
       } else if (fx.id === "skybreakerDrop") {
-        // 거대 수직 뇌전 기둥 + 3×3 황금 지진파
+        // 거대 수직 뇌전 기둥 + 3×3 황금 지진파 + 2차 락볼트
         const tx = fx.targetPos.x;
         const ty = fx.targetPos.y;
-        ctx.fillStyle = "rgba(250, 204, 21, 0.42)";
-        ctx.fillRect(Math.round(tx - 24), 64, 48, Math.round(ty - 64 + 18));
+        const boltGrad = ctx.createLinearGradient(tx - 26, 0, tx + 26, 0);
+        boltGrad.addColorStop(0, "rgba(250, 204, 21, 0)");
+        boltGrad.addColorStop(0.5, "rgba(250, 204, 21, 0.65)");
+        boltGrad.addColorStop(1, "rgba(250, 204, 21, 0)");
+        ctx.fillStyle = boltGrad;
+        ctx.fillRect(Math.round(tx - 26), 64, 52, Math.round(ty - 64 + 18));
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(Math.round(tx - 8), 64, 16, Math.round(ty - 64 + 14));
+        ctx.fillRect(Math.round(tx - 7), 64, 14, Math.round(ty - 64 + 14));
         ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.strokeRect(Math.round(tx - 92), Math.round(ty - 68), 184, 136);
         ctx.strokeStyle = "#fde047";
         ctx.lineWidth = 3;
@@ -4479,7 +4937,7 @@
         ctx.arc(fx.heroPos.x, fx.heroPos.y, 26 + p * 34, 0, Math.PI * 2);
         ctx.stroke();
         ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 8;
+        ctx.lineWidth = 9;
         ctx.beginPath();
         ctx.moveTo(fx.heroPos.x, fx.heroPos.y);
         ctx.lineTo(tx, ty);
@@ -4494,16 +4952,16 @@
         // crimsonDragon: 3행 관통 홍련 화염 용포 파동
         const rowY = fx.targetPos.y;
         const waveReach = fx.dir >= 0 ? W - 20 : 20;
-        ctx.fillStyle = "rgba(239, 68, 68, 0.3)";
+        ctx.fillStyle = "rgba(239, 68, 68, 0.34)";
         ctx.fillRect(19, Math.round(Math.max(64, rowY - 56)), W - 38, 112);
         ctx.strokeStyle = "#f97316";
-        ctx.lineWidth = 24;
+        ctx.lineWidth = 26;
         ctx.beginPath();
         ctx.moveTo(fx.heroPos.x, fx.heroPos.y);
         ctx.lineTo(waveReach, rowY);
         ctx.stroke();
         ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 10;
+        ctx.lineWidth = 11;
         ctx.stroke();
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 3;
@@ -4586,31 +5044,40 @@
     const reduce = persisted.settings.reduceMotion;
     const isPaused = match.phase === "PAUSED";
 
+    ctx.setTransform(CANVAS_HD_SCALE, 0, 0, CANVAS_HD_SCALE, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+
     ctx.save();
     ctx.clearRect(0, 0, W, H);
 
     if (!reduce && visual.shakeMs > 0) {
       const dx = Math.sin(visual.shakeMs * 0.52) * visual.shakeAmp;
       const dy = Math.cos(visual.shakeMs * 0.68) * (visual.shakeAmp * 0.65);
-      ctx.translate(Math.round(dx), Math.round(dy));
+      ctx.translate(dx, dy);
     }
 
-    // 배경 벽 및 스테이지 배너
-    ctx.fillStyle = stage.skyTop;
-    ctx.fillRect(0, 0, W, 64);
-    ctx.fillStyle = stage.skyBottom;
-    ctx.fillRect(0, 64, W, H - 64);
-    drawStageWallDecor(ctx, W, stage, visual.animClockMs, reduce || isPaused);
+    // HD 배경 바이옴 디오라마 및 횃불
+    drawStageWallDecor(ctx, W, H, stage, visual.animClockMs, reduce || isPaused);
+
+    // 5×12 전술 보드 외곽 아레나 석조 프레임
+    ctx.fillStyle = "rgba(2, 6, 23, 0.52)";
+    ctx.fillRect(14, 60, W - 28, H - 64);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(14.5, 60.5, W - 29, H - 65);
 
     if (!reduce && visual.screenFlashMs > 0) {
       ctx.fillStyle = "rgba(250, 204, 21, 0.24)";
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 좌측 영웅 HUD 바 (상단 58px 영역)
-    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    // 좌측 영웅 HUD 카드 (상단 글래스 그라데이션)
+    const hudGradLeft = ctx.createLinearGradient(0, 8, 0, 56);
+    hudGradLeft.addColorStop(0, "rgba(15, 23, 42, 0.96)");
+    hudGradLeft.addColorStop(1, "rgba(30, 41, 59, 0.92)");
+    ctx.fillStyle = hudGradLeft;
     ctx.fillRect(19, 8, 232, 48);
-    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 1;
     ctx.strokeRect(19.5, 8.5, 231, 47);
 
@@ -4636,7 +5103,7 @@
     }
 
     // 중앙 스테이지 배너
-    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
     ctx.fillRect(265, 10, 250, 24);
     ctx.strokeStyle = "#94a3b8";
     ctx.strokeRect(265.5, 10.5, 249, 23);
@@ -4645,16 +5112,16 @@
     ctx.textAlign = "center";
     ctx.fillText(`STAGE ${stage.stageNumber}/5 · ${stage.name}`, 390, 26);
 
-    // 스테이지 지형 규칙 & 특수 타일 범례 안내
+    // 스테이지 지형 규칙 & 전술 수정 안내
     ctx.fillStyle = "#fde047";
     ctx.font = "700 10.3px Pretendard, sans-serif";
     ctx.fillText(`지형: ${stage.biomeTag} · 💎전술수정(MP+2/폭발18)`, 390, 50, 264);
 
     // 우측 최우선 타겟 적 상태 HUD
     const primary = findPrimaryTarget(false);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillStyle = hudGradLeft;
     ctx.fillRect(529, 8, 232, 48);
-    ctx.strokeStyle = primary && primary.phase2 ? "#f43f5e" : "#cbd5e1";
+    ctx.strokeStyle = primary && primary.phase2 ? "#f43f5e" : "#94a3b8";
     ctx.strokeRect(529.5, 8.5, 231, 47);
 
     if (primary) {
@@ -4683,7 +5150,7 @@
       ctx.fillText("스테이지 적 처치 완료!", 645, 36);
     }
 
-    // 5×12 2D 타일 그리드 렌더링
+    // 5×12 3D 베벨 타일 그리드 렌더링
     const dangerSet = getAllDangerSet();
     const pulseOn = !reduce && Math.floor(visual.animClockMs / 240) % 2 === 0;
 
@@ -4691,23 +5158,60 @@
       for (let c = 0; c < GAME_CONFIG.gridCols; c += 1) {
         const tx = BOARD_GEOM.startX + c * (BOARD_GEOM.cellW + BOARD_GEOM.gap);
         const ty = BOARD_GEOM.gridTopY + r * (BOARD_GEOM.cellH + BOARD_GEOM.gap);
+        const cw = BOARD_GEOM.cellW;
+        const ch = BOARD_GEOM.cellH;
         const isDanger = dangerSet.has(cellKey(r, c));
         const isHeroHere = match.heroR === r && match.heroC === c;
         const enemyHere = getEnemyAt(r, c);
         const sp = getSpecialTileAt(r, c);
 
-        let bg = (r + c) % 2 === 0 ? stage.floorMain : stage.floorSub;
+        let topColor = (r + c) % 2 === 0 ? stage.floorMain : stage.floorSub;
+        let botColor = "#0b1120";
         if (sp) {
-          if (sp.type === "heal") bg = "#064e3b";
-          else if (sp.type === "power") bg = "#1e3a8a";
-          else if (sp.type === "spike") bg = "#451a03";
+          if (sp.type === "heal") { topColor = "#065f46"; botColor = "#022c22"; }
+          else if (sp.type === "power") { topColor = "#1e40af"; botColor = "#172554"; }
+          else if (sp.type === "spike") { topColor = "#7c2d12"; botColor = "#291009"; }
         }
         if (isDanger) {
-          bg = pulseOn ? "#991b1b" : "#7f1d1d";
+          topColor = pulseOn ? "#b91c1c" : "#991b1b";
+          botColor = "#450a0a";
         }
 
-        ctx.fillStyle = bg;
-        ctx.fillRect(tx, ty, BOARD_GEOM.cellW, BOARD_GEOM.cellH);
+        const tileGrad = ctx.createLinearGradient(tx, ty, tx, ty + ch);
+        tileGrad.addColorStop(0, topColor);
+        tileGrad.addColorStop(1, botColor);
+        ctx.fillStyle = tileGrad;
+        ctx.fillRect(tx, ty, cw, ch);
+
+        // 3D 타일 상단 베벨 하이라이트 & 하단 그림자
+        ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
+        ctx.fillRect(tx + 1, ty + 1, cw - 2, 2);
+        ctx.fillStyle = "rgba(2, 6, 23, 0.35)";
+        ctx.fillRect(tx + 1, ty + ch - 3, cw - 2, 2);
+
+        // 결정론적 석조 타일 균열/질감
+        if (!sp && !isDanger && (r * 7 + c * 11) % 5 === 0) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.045)";
+          ctx.fillRect(tx + 10, ty + 16, 16, 1.5);
+          ctx.fillRect(tx + 34, ty + 28, 12, 1.5);
+        }
+
+        // 위험 타일 빗금 경고 패턴
+        if (isDanger) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(tx + 1, ty + 1, cw - 2, ch - 2);
+          ctx.clip();
+          ctx.strokeStyle = "rgba(254, 202, 202, 0.22)";
+          ctx.lineWidth = 3;
+          for (let sx = -ch; sx < cw + ch; sx += 12) {
+            ctx.beginPath();
+            ctx.moveTo(tx + sx, ty + ch);
+            ctx.lineTo(tx + sx + ch, ty);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
 
         ctx.strokeStyle = isDanger
           ? "#f87171"
@@ -4717,42 +5221,101 @@
           ? "#fbbf24"
           : sp
           ? "#cbd5e1"
-          : "#475569";
-        ctx.lineWidth = isDanger || isHeroHere || enemyHere ? 2 : 1;
-        ctx.strokeRect(tx + 0.5, ty + 0.5, BOARD_GEOM.cellW - 1, BOARD_GEOM.cellH - 1);
+          : "rgba(148, 163, 184, 0.36)";
+        ctx.lineWidth = isDanger || isHeroHere || enemyHere ? 1.8 : 1;
+        ctx.strokeRect(tx + 0.5, ty + 0.5, cw - 1, ch - 1);
 
-        // 특수 타일 아이콘
+        // 고화질 특수 타일 그래픽
         if (sp) {
+          const cx = tx + cw / 2;
+          const cy = ty + ch / 2 + 4;
+          if (sp.type === "heal") {
+            const hGlow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 20);
+            hGlow.addColorStop(0, "rgba(52, 211, 153, 0.45)");
+            hGlow.addColorStop(1, "rgba(16, 185, 129, 0)");
+            ctx.fillStyle = hGlow;
+            ctx.fillRect(tx, ty, cw, ch);
+            ctx.strokeStyle = "rgba(110, 231, 183, 0.65)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 16, 8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (sp.type === "power") {
+            ctx.strokeStyle = "rgba(147, 197, 253, 0.72)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 15, 8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (sp.type === "spike") {
+            ctx.fillStyle = "#fdba74";
+            [-14, -4, 6, 16].forEach((ox) => {
+              ctx.beginPath();
+              ctx.moveTo(cx + ox - 3.5, ty + ch - 5);
+              ctx.lineTo(cx + ox, ty + ch - 15);
+              ctx.lineTo(cx + ox + 3.5, ty + ch - 5);
+              ctx.closePath();
+              ctx.fill();
+            });
+          }
           ctx.font = "800 10px Pretendard, sans-serif";
           ctx.textAlign = "left";
           ctx.fillStyle = sp.type === "heal" ? "#6ee7b7" : sp.type === "power" ? "#93c5fd" : "#fdba74";
           ctx.fillText(sp.type === "heal" ? "💚샘" : sp.type === "power" ? "⚡증폭" : "🔺가시", tx + 3, ty + 12);
         }
         if (isDanger && !isHeroHere && !enemyHere) {
-          ctx.fillStyle = "rgba(254, 202, 202, 0.9)";
+          ctx.fillStyle = "rgba(254, 202, 202, 0.95)";
           ctx.font = "800 10.5px Pretendard, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("⚠ 위험", tx + BOARD_GEOM.cellW / 2, ty + BOARD_GEOM.cellH - 6);
+          ctx.fillText("⚠ 위험", tx + cw / 2, ty + ch - 6);
         }
       }
     }
 
-    // 💎 전술 수정 오브젝트 렌더링
+    // 💎 고화질 다면체 전술 수정 오브젝트 렌더링
     if (match.tacticalCrystal && match.tacticalCrystal.active) {
       const cPos = getCellCenter(match.tacticalCrystal.r, match.tacticalCrystal.c);
       const bob = reduce || isPaused ? 0 : Math.sin(visual.animClockMs / 180) * 2.5;
       ctx.save();
-      ctx.translate(Math.round(cPos.x), Math.round(cPos.y + bob));
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-9, -11, 18, 18);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(-7, -9, 14, 14);
-      ctx.fillStyle = "#fde047";
-      ctx.fillRect(-3, -5, 6, 6);
+      ctx.translate(cPos.x, cPos.y + bob);
+      const cGlow = ctx.createRadialGradient(0, -3, 2, 0, -3, 22);
+      cGlow.addColorStop(0, "rgba(56, 189, 248, 0.6)");
+      cGlow.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = cGlow;
+      ctx.beginPath();
+      ctx.arc(0, -3, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0284c7";
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, -4);
+      ctx.lineTo(6, 7);
+      ctx.lineTo(-6, 7);
+      ctx.lineTo(-10, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#7dd3fc";
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(9, -4);
+      ctx.lineTo(0, 1);
+      ctx.lineTo(-9, -4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(0, -4, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = "#ffffff";
       ctx.font = "800 9.5px Pretendard, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("💎수정", 0, 17);
+      ctx.fillText("💎수정", 0, 18);
       ctx.restore();
     }
 
@@ -4900,42 +5463,94 @@
       ctx.fillText(chipText, Math.round(ex - 27), Math.round(ey - 8));
     });
 
-    // 빔, 메테오, 투사체, 검기 호, 충격파, 스파크, 데미지 팝업
+    // 고화질 다층 빔, 메테오, 투사체, 검기 호, 충격파, 스파크, 데미지 팝업
     if (!reduce) {
       visual.breathBeams.forEach((bm) => {
+        const p = 1 - bm.lifeMs / bm.maxLifeMs;
         ctx.save();
         ctx.globalAlpha = Math.max(0.15, bm.lifeMs / bm.maxLifeMs);
         ctx.strokeStyle = bm.color;
-        ctx.lineWidth = 14;
+        ctx.lineWidth = 18;
         ctx.beginPath();
         ctx.moveTo(bm.fromX, bm.fromY);
         ctx.lineTo(bm.toX, bm.toY);
         ctx.stroke();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 9;
         ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        for (let i = 1; i <= 3; i += 1) {
+          const rx = bm.fromX + (bm.toX - bm.fromX) * (i / 4) * Math.min(1, p * 1.4 + 0.25);
+          const ry = bm.fromY + (bm.toY - bm.fromY) * (i / 4) * Math.min(1, p * 1.4 + 0.25);
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, 5, 13, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       });
 
       visual.meteors.forEach((mt) => {
         const prog = 1 - mt.lifeMs / mt.maxLifeMs;
         const my = mt.startY + (mt.endY - mt.startY) * prog;
-        ctx.fillStyle = "#facc15";
-        ctx.fillRect(Math.round(mt.targetX - 5), Math.round(my - 20), 10, 14);
+        ctx.save();
+        const trail = ctx.createLinearGradient(0, my - 34, 0, my + 8);
+        trail.addColorStop(0, "rgba(250, 204, 21, 0)");
+        trail.addColorStop(0.6, "#fb923c");
+        trail.addColorStop(1, "#ffffff");
+        ctx.fillStyle = trail;
+        ctx.beginPath();
+        ctx.moveTo(mt.targetX - 7, my);
+        ctx.lineTo(mt.targetX, my - 36);
+        ctx.lineTo(mt.targetX + 7, my);
+        ctx.closePath();
+        ctx.fill();
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(Math.round(mt.targetX - 8), Math.round(my - 8), 16, 16);
+        ctx.beginPath();
+        ctx.arc(mt.targetX, my, 9, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = mt.color;
-        ctx.fillRect(Math.round(mt.targetX - 6), Math.round(my - 6), 12, 12);
+        ctx.beginPath();
+        ctx.arc(mt.targetX, my, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(mt.targetX - 1.5, my - 1.5, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       });
 
       visual.projectiles.forEach((pr) => {
         const t = 1 - pr.lifeMs / pr.maxLifeMs;
         const cx = pr.fromX + (pr.toX - pr.fromX) * t;
         const cy = pr.fromY + (pr.toY - pr.fromY) * t;
+        const tx = pr.fromX + (pr.toX - pr.fromX) * Math.max(0, t - 0.22);
+        const ty = pr.fromY + (pr.toY - pr.fromY) * Math.max(0, t - 0.22);
+        ctx.save();
+        ctx.strokeStyle = pr.color;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = Math.max(4, pr.size * 0.72);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(Math.round(cx - pr.size / 2 - 1), Math.round(cy - pr.size / 2 - 1), pr.size + 2, pr.size + 2);
+        ctx.beginPath();
+        ctx.arc(cx, cy, pr.size * 0.62, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = pr.color;
-        ctx.fillRect(Math.round(cx - pr.size / 2), Math.round(cy - pr.size / 2), pr.size, pr.size);
+        ctx.beginPath();
+        ctx.arc(cx, cy, pr.size * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2, pr.size * 0.22), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       });
 
       visual.slashArcs.forEach((sa) => {
@@ -4943,13 +5558,13 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0.15, sa.lifeMs / sa.maxLifeMs);
         ctx.strokeStyle = sa.color;
-        ctx.lineWidth = 6 - prog * 3;
+        ctx.lineWidth = 8.5 - prog * 4;
         ctx.beginPath();
-        if (sa.dir >= 0) ctx.arc(sa.x, sa.y, sa.radius, -Math.PI * 0.45, Math.PI * 0.45);
-        else ctx.arc(sa.x, sa.y, sa.radius, Math.PI * 0.55, Math.PI * 1.45);
+        if (sa.dir >= 0) ctx.arc(sa.x, sa.y, sa.radius + prog * 5, -Math.PI * 0.46, Math.PI * 0.46);
+        else ctx.arc(sa.x, sa.y, sa.radius + prog * 5, Math.PI * 0.54, Math.PI * 1.46);
         ctx.stroke();
         ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.6;
         ctx.stroke();
         ctx.restore();
       });
@@ -4959,16 +5574,36 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0.1, sw.lifeMs / sw.maxLifeMs);
         ctx.strokeStyle = sw.color;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(sw.x, sw.y, 10 + prog * sw.maxRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, 5 + prog * (sw.maxRadius * 0.72), 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       });
 
       visual.particles.forEach((p) => {
+        const a = Math.max(0.15, p.lifeMs / Math.max(1, p.maxLifeMs));
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.x + p.y) * 0.05);
         ctx.fillStyle = p.color;
-        ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+        const r = p.size * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.4);
+        ctx.lineTo(r * 1.1, 0);
+        ctx.lineTo(0, r * 1.4);
+        ctx.lineTo(-r * 1.1, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-0.8, -0.8, 1.6, 1.6);
+        ctx.restore();
       });
 
       visual.floatingTexts.forEach((ft) => {
@@ -5135,6 +5770,9 @@
     dom.cmdGuard.addEventListener("click", () => executePlayerAction("guard"));
     dom.cmdUlt.addEventListener("click", () => executePlayerAction("ultimate"));
 
+    if (dom.btnCockpitMode) dom.btnCockpitMode.addEventListener("click", toggleCockpitMode);
+    if (dom.btnDeckCockpit) dom.btnDeckCockpit.addEventListener("click", toggleCockpitMode);
+    if (dom.btnCockpitRules) dom.btnCockpitRules.addEventListener("click", toggleCockpitDrawer);
     if (dom.btnScreenMode) dom.btnScreenMode.addEventListener("click", cycleScreenMode);
     dom.btnPause.addEventListener("click", togglePause);
     dom.btnMute.addEventListener("click", toggleMute);
@@ -5252,6 +5890,26 @@
         if (activeTag === "BUTTON" || activeTag === "A") return;
         e.preventDefault();
         executePlayerAction("attack");
+      } else if (lower === "g") {
+        e.preventDefault();
+        toggleCockpitMode();
+      } else if (lower === "i" && (visual.screenMode === "cockpit" || visual.screenMode === "theater")) {
+        e.preventDefault();
+        toggleCockpitDrawer();
+      } else if (key === "Escape") {
+        if (!dom.historyDrawer.hidden) {
+          e.preventDefault();
+          dom.historyDrawer.hidden = true;
+          dom.btnToggleHistory.setAttribute("aria-expanded", "false");
+          syncAllUI();
+        } else if (visual.cockpitDrawerOpen) {
+          e.preventDefault();
+          visual.cockpitDrawerOpen = false;
+          applyScreenModeDOM();
+        } else if (visual.screenMode === "cockpit" || visual.screenMode === "theater") {
+          e.preventDefault();
+          setScreenMode("normal");
+        }
       } else if (lower === "f") {
         e.preventDefault();
         cycleScreenMode();

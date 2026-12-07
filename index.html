@@ -17,7 +17,7 @@
     <!-- 상단 헤더: 게임 타이틀 및 환경 제어 툴바 -->
     <header class="top-header pixel-surface">
       <div class="brand-group">
-        <canvas id="header-mascot" class="header-mascot" width="44" height="44" aria-hidden="true"></canvas>
+        <canvas id="header-mascot" class="header-mascot" width="132" height="132" aria-hidden="true"></canvas>
         <div class="title-block">
           <div class="badge-row">
             <span class="studio-badge">5×12 TACTICAL ROGUELITE</span>
@@ -29,7 +29,9 @@
       </div>
 
       <div class="utility-controls" role="toolbar" aria-label="게임 환경 및 진행 제어">
+        <button type="button" id="btn-cockpit-mode" class="util-btn cockpit-accent" aria-pressed="false">부분 전체화면 (G)</button>
         <button type="button" id="btn-screen-mode" class="util-btn" aria-pressed="false">화면: 기본 (F)</button>
+        <button type="button" id="btn-cockpit-rules" class="util-btn" aria-expanded="false" hidden>규칙·전적 (I)</button>
         <button type="button" id="btn-pause" class="util-btn" aria-pressed="false">일시정지 (P)</button>
         <button type="button" id="btn-mute" class="util-btn" aria-pressed="false">효과음: 켜짐 (M)</button>
         <button type="button" id="btn-motion" class="util-btn" aria-pressed="false">움직임 줄이기: 꺼짐</button>
@@ -79,7 +81,7 @@
 
         <!-- 5×12 2D 도트 배틀 스테이지 -->
         <div class="stage-wrapper" id="stage-wrapper">
-          <canvas id="battle-canvas" width="780" height="300" aria-label="5행 12열 2D 픽셀 전술 전투 화면"></canvas>
+          <canvas id="battle-canvas" width="2340" height="900" aria-label="5행 12열 2D 고화질 픽셀 전술 전투 화면"></canvas>
 
           <!-- 대기 / 일시정지 / 유물 3택 1 보상 / 성공 / 실패 오버레이 -->
           <div id="stage-overlay" class="stage-overlay" role="region" aria-live="polite">
@@ -123,7 +125,10 @@
         <div class="command-section">
           <div class="sub-header">
             <h3 class="sub-title">핵심 2D 전술 조작 <span class="sub-hint">(↑↓←→ / WASD 이동 · Z/X/C/V 전투 · 클릭 가능)</span></h3>
-            <span id="mp-indicator" class="mp-indicator">마나(MP): ◆◆◇◇ (2 / 4)</span>
+            <div class="command-header-right">
+              <button type="button" id="btn-deck-cockpit" class="deck-cockpit-btn" aria-pressed="false">⛶ 조작 전체화면 (G)</button>
+              <span id="mp-indicator" class="mp-indicator">마나(MP): ◆◆◇◇ (2 / 4)</span>
+            </div>
           </div>
 
           <div class="control-deck">
@@ -218,7 +223,7 @@
             <div class="key-row">
               <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> (<kbd>WASD</kbd>) 또는 보드 타일 클릭 이동·공격</span>
               <span><kbd>Z</kbd>(<kbd>1</kbd>) 공격 · <kbd>X</kbd>(<kbd>2</kbd>) 스킬 · <kbd>C</kbd>(<kbd>3</kbd>) 방어 · <kbd>V</kbd>(<kbd>4</kbd>) 컷인 필살기</span>
-              <span>유물 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> · <kbd>F</kbd> 화면 확대(기본/와이드/전체화면) · <kbd>P</kbd> 정지 · <kbd>R</kbd> 재시작</span>
+              <span>유물 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> · <kbd>G</kbd> 부분 전체화면(조작 포함) · <kbd>F</kbd> 화면 모드 · <kbd>P</kbd> 정지 · <kbd>R</kbd> 재시작</span>
             </div>
           </div>
         </section>
