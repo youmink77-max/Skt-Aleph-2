@@ -72,7 +72,15 @@
       name: "조개기사 수달",
       originTag: "동물",
       category: "수호·반격형",
-      traitText: "반격 강화 · 파도 부메랑 넉백",
+      passiveName: "해류 철갑",
+      attackName: "파도 베기",
+      attackDescHint: "인접 적 +7 파도 연쇄",
+      guardName: "해류 철벽진",
+      guardDescHint: "철갑 방패+1 · 밀치기 반격",
+      evadeName: "파도 물러서기",
+      evadeDescHint: "1칸 후퇴 + 철갑+1",
+      soundPitch: 0.95,
+      traitText: "해류 방패 축적 · 인접 파도 연쇄 · 귀환 부메랑",
       maxHp: 148,
       attackDmg: 19,
       skillName: "조개 부메랑",
@@ -97,7 +105,15 @@
       name: "그림자 고양이",
       originTag: "동물",
       category: "속공·파쇄형",
-      traitText: "교차 급습 · 뇌전 관통 돌진",
+      passiveName: "뇌전 표식",
+      attackName: "쌍단검 질풍참",
+      attackDescHint: "2칸 도약 2연타 · 표식+처치MP",
+      guardName: "연막 은신술",
+      guardDescHint: "즉시 은신 급습 준비",
+      evadeName: "그림자 기습보",
+      evadeDescHint: "적 측면 침투 + 표식·급습",
+      soundPitch: 1.28,
+      traitText: "2칸 도약 2연타 · 표식 폭발 · 처치 MP+1",
       maxHp: 130,
       attackDmg: 22,
       skillName: "뇌전 돌진",
@@ -122,7 +138,15 @@
       name: "젤리 슬라임",
       originTag: "판타지",
       category: "재생·마법형",
-      traitText: "집중 재생 · 산성 탄환 넉백",
+      passiveName: "장판 연성",
+      attackName: "산성 젤리탄",
+      attackDescHint: "제자리 원거리 사격 · 도탄+8",
+      guardName: "젤리 샘 연성",
+      guardDescHint: "발밑 💚치유의 샘 타일 생성",
+      evadeName: "탄성 2칸 도약",
+      evadeDescHint: "안전지대 2칸 도약",
+      soundPitch: 1.12,
+      traitText: "원거리 도탄 · 산성/치유 타일 실시간 연성",
       maxHp: 142,
       attackDmg: 18,
       skillName: "산성 탄환",
@@ -147,7 +171,15 @@
       name: "용기사 드레이크",
       originTag: "판타지",
       category: "화염·돌파형",
-      traitText: "방어 관통 · 화염 용창 투척",
+      passiveName: "용의 역린",
+      attackName: "용창 2칸 관통",
+      attackDescHint: "2칸 직선 2체 관통 · 역린 강화",
+      guardName: "역린 화염장",
+      guardDescHint: "다음 공격 역린 +25% 점화",
+      evadeName: "승룡 전진보",
+      evadeDescHint: "창 사거리 전진 + 인접 8화염",
+      soundPitch: 0.82,
+      traitText: "체력 반비례 역린 증폭 · 2칸 직선 동시 관통",
       maxHp: 136,
       attackDmg: 21,
       skillName: "화염 용창",
@@ -172,7 +204,15 @@
       name: "성각 여우 루미나",
       originTag: "신화",
       category: "시공·비전형",
-      traitText: "시공 관통 · 성운 연쇄 넉백",
+      passiveName: "성각 공명",
+      attackName: "성광 연쇄구",
+      attackDescHint: "원거리 + 4칸 내 2체 연쇄 +11",
+      guardName: "시공 반사결계",
+      guardDescHint: "피해 75%↓ · 원거리 포함 반사",
+      evadeName: "특수타일 워프",
+      evadeDescHint: "증폭/샘/수정 타일로 즉시 워프",
+      soundPitch: 1.36,
+      traitText: "3수마다 전체 성뢰 · 2체 연쇄 · 타일 워프",
       maxHp: 144,
       attackDmg: 22,
       skillName: "성운 연쇄탄",
@@ -221,7 +261,7 @@
     goblin: {
       id: "goblin",
       name: "숲 고블린",
-      maxHp: 68,
+      maxHp: 72,
       timeoutDmg: 10,
       patterns: [
         { type: "strike", label: "단검 베기", shape: "line", range: 1, baseDmg: 12 },
@@ -292,11 +332,13 @@
     {
       stageNumber: 1,
       name: "비취 숲 관문",
+      biomeTag: "숲의 순풍 (샘 회복 +9)",
       skyTop: "#1e293b",
       skyBottom: "#334155",
       floorMain: "#365314",
       floorSub: "#1e293b",
       accentTorch: "#facc15",
+      crystalCell: { r: 3, c: 4 },
       spawns: [
         { id: "goblin", r: 0, c: 9 },
         { id: "goblin", r: 2, c: 10 },
@@ -311,11 +353,13 @@
     {
       stageNumber: 2,
       name: "고대 석조 회랑",
+      biomeTag: "강철 반향 (벽 충돌 +18)",
       skyTop: "#0f172a",
       skyBottom: "#1e3a8a",
       floorMain: "#334155",
       floorSub: "#1e293b",
       accentTorch: "#38bdf8",
+      crystalCell: { r: 2, c: 6 },
       spawns: [
         { id: "skeleton", r: 1, c: 9 },
         { id: "skeleton", r: 3, c: 10 }
@@ -330,11 +374,13 @@
     {
       stageNumber: 3,
       name: "용암 대장간 (중간 보스)",
+      biomeTag: "화산 열기 (증폭 +40%)",
       skyTop: "#271414",
       skyBottom: "#7c2d12",
       floorMain: "#451a03",
       floorSub: "#291512",
       accentTorch: "#fb923c",
+      crystalCell: { r: 4, c: 5 },
       spawns: [
         { id: "golem", r: 2, c: 9 },
         { id: "goblin", r: 0, c: 8 }
@@ -349,11 +395,13 @@
     {
       stageNumber: 4,
       name: "어둠의 첨탑",
+      biomeTag: "비전 맥동 (콤보 MP+1)",
       skyTop: "#17153b",
       skyBottom: "#3b0764",
       floorMain: "#2e1065",
       floorSub: "#1e1b4b",
       accentTorch: "#c084fc",
+      crystalCell: { r: 0, c: 5 },
       spawns: [
         { id: "darkMage", r: 1, c: 10 },
         { id: "darkMage", r: 3, c: 10 },
@@ -369,11 +417,13 @@
     {
       stageNumber: 5,
       name: "심연의 용왕성 (최종 보스)",
+      biomeTag: "심연 결전 (파쇄·필살 +20%)",
       skyTop: "#1e1b4b",
       skyBottom: "#4c1d95",
       floorMain: "#312e81",
       floorSub: "#1e1b4b",
       accentTorch: "#f43f5e",
+      crystalCell: { r: 2, c: 6 },
       spawns: [
         { id: "bossDragon", r: 2, c: 9 },
         { id: "skeleton", r: 0, c: 8 }
@@ -950,26 +1000,27 @@
       src.stop(t0 + durationSec + 0.01);
     }
 
-    function triggerEventSound(eventType) {
+    function triggerEventSound(eventType, pitchMult = 1) {
       if (muted) return;
+      const pm = Math.max(0.6, Math.min(1.6, pitchMult || 1));
       switch (eventType) {
         case "step":
-          playSweep(240, 340, 0, 0.045, "triangle", 0.34);
+          playSweep(240 * pm, 340 * pm, 0, 0.045, "triangle", 0.34);
           break;
         case "dash":
-          playSweep(320, 760, 0, 0.08, "triangle", 0.5);
+          playSweep(320 * pm, 760 * pm, 0, 0.08, "triangle", 0.5);
           playNoiseHit(0.01, 0.06, 2200, 0.32);
           break;
         case "dodge":
           playSweep(520, 880, 0, 0.07, "sine", 0.45);
           break;
         case "slash":
-          playSweep(640, 170, 0, 0.09, "sawtooth", 0.55);
+          playSweep(640 * pm, 170 * pm, 0, 0.09, "sawtooth", 0.55);
           playNoiseHit(0, 0.07, 1600, 0.48);
           break;
         case "skill":
-          playSweep(360, 820, 0, 0.07, "square", 0.5);
-          playSweep(680, 220, 0.06, 0.1, "sawtooth", 0.55);
+          playSweep(360 * pm, 820 * pm, 0, 0.07, "square", 0.5);
+          playSweep(680 * pm, 220 * pm, 0.06, 0.1, "sawtooth", 0.55);
           playNoiseHit(0.05, 0.08, 1200, 0.45);
           break;
         case "wallSlam":
@@ -1286,6 +1337,13 @@
       comboCount: 0,
       comboArtCount: 0,
       commandBuffer: [],
+      tidalShield: 0,
+      dragonFuryForced: false,
+      markedEnemyUid: null,
+      foxResonance: 0,
+      crystalBuffReady: false,
+      stageTurnCounter: 0,
+      tacticalCrystal: firstStage.crystalCell ? { r: firstStage.crystalCell.r, c: firstStage.crystalCell.c, active: true } : null,
       justUnlockedHidden: false,
       relics: [],
       rewardChoices: [],
@@ -1649,12 +1707,14 @@
     cmdLeft: document.getElementById("cmd-left"),
     cmdRight: document.getElementById("cmd-right"),
     cmdAttack: document.getElementById("cmd-attack"),
+    cmdAttackName: document.getElementById("cmd-attack-name"),
     cmdAttackDesc: document.getElementById("cmd-attack-desc"),
     cmdSkill: document.getElementById("cmd-skill"),
     cmdSkillName: document.getElementById("cmd-skill-name"),
     cmdSkillBadge: document.getElementById("cmd-skill-badge"),
     cmdSkillDesc: document.getElementById("cmd-skill-desc"),
     cmdGuard: document.getElementById("cmd-guard"),
+    cmdGuardName: document.getElementById("cmd-guard-name"),
     cmdGuardDesc: document.getElementById("cmd-guard-desc"),
     cmdUlt: document.getElementById("cmd-ult"),
     cmdUltName: document.getElementById("cmd-ult-name"),
@@ -1922,6 +1982,11 @@
     match.heroFacing = 1;
     match.backstabReady = false;
     match.commandBuffer = [];
+    match.markedEnemyUid = null;
+    match.dragonFuryForced = false;
+    match.crystalBuffReady = false;
+    match.stageTurnCounter = 0;
+    match.tacticalCrystal = nextStage.crystalCell ? { r: nextStage.crystalCell.r, c: nextStage.crystalCell.c, active: true } : null;
     if (hasRelic("arcaneCrown")) {
       match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
     }
@@ -2069,11 +2134,19 @@
         match.score += 35;
         turnNotes.push(`가시 함정 발동(+${spikeDmg} 피해)`);
       }
+      if (match.tacticalCrystal && match.tacticalCrystal.active && enemy.r === match.tacticalCrystal.r && enemy.c === match.tacticalCrystal.c && enemy.hp > 0) {
+        match.tacticalCrystal.active = false;
+        enemy.hp = Math.max(0, enemy.hp - 18);
+        enemy.stunned = true;
+        match.score += 110;
+        turnNotes.push(`💎전술 수정 폭발(+18 피해 & 기절!)`);
+      }
     }
 
     let wallDmg = 0;
     if (hitWall && enemy.hp > 0) {
-      wallDmg = GAME_CONFIG.wallSlamBonusDmg * mult;
+      const stageWallBase = getCurrentStage().stageNumber === 2 ? 18 : GAME_CONFIG.wallSlamBonusDmg;
+      wallDmg = stageWallBase * mult;
       enemy.hp = Math.max(0, enemy.hp - wallDmg);
       enemy.stunned = true;
       match.score += wallDmg * 5;
@@ -2147,6 +2220,59 @@
       return { dr: 0, dc: dcDiff > 0 ? 1 : -1 };
     }
     return { dr: drDiff > 0 ? 1 : -1, dc: 0 };
+  }
+
+  function getDragonRageMult() {
+    if (match.heroId !== "dragonKnight") return 1;
+    if (match.dragonFuryForced) return 1.25;
+    const ratio = match.heroHp / Math.max(1, match.heroMaxHp);
+    if (ratio <= 0.75) {
+      return Number((1 + Math.min(0.32, (1 - ratio) * 0.45)).toFixed(2));
+    }
+    return 1;
+  }
+
+  function transmuteSpecialTile(r, c, type) {
+    if (r < 0 || r >= GAME_CONFIG.gridRows || c < 0 || c >= GAME_CONFIG.gridCols) return false;
+    if (getSpecialTileAt(r, c)) return false;
+    if (match.specialTiles.length >= 7) {
+      match.specialTiles.shift();
+    }
+    match.specialTiles.push({ r, c, type });
+    return true;
+  }
+
+  function tryConsumeHeroCrystal(turnNotes) {
+    if (!match.tacticalCrystal || !match.tacticalCrystal.active) return;
+    if (match.heroR !== match.tacticalCrystal.r || match.heroC !== match.tacticalCrystal.c) return;
+    match.tacticalCrystal.active = false;
+    match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 2);
+    match.crystalBuffReady = true;
+    match.score += 90;
+    turnNotes.push("💎전술 수정 흡수(MP+2 · 다음 공격 +25%)");
+    const cPos = getCellCenter(match.heroR, match.heroC);
+    scheduleVisual(160, () => {
+      spawnShockwave(cPos.x, cPos.y, "#38bdf8", 46);
+      spawnSparks(cPos.x, cPos.y, 1, 14, "#facc15", 1.15);
+      spawnFloatingText("💎수정 MP+2 · 각성!", cPos.x, cPos.y - 34, "#38bdf8", true);
+      SoundEngine.triggerEventSound("relic");
+    });
+  }
+
+  function getHeroPassiveBadgeText(heroObj) {
+    if (!heroObj) return "";
+    const parts = [];
+    if (heroObj.id === "otter") parts.push(`🛡철갑 ${match.tidalShield}/2`);
+    else if (heroObj.id === "cat") parts.push(match.markedEnemyUid ? "⚡표식 ON" : "⚡표식 대기");
+    else if (heroObj.id === "slime") parts.push(`🧪장판 ${match.specialTiles.length}/7`);
+    else if (heroObj.id === "dragonKnight") {
+      const pct = Math.round((getDragonRageMult() - 1) * 100);
+      parts.push(pct > 0 ? `🔥역린 +${pct}%` : "🔥역린 대기");
+    } else if (heroObj.id === "celestialFox") {
+      parts.push(`✦성각 ${match.foxResonance}/3`);
+    }
+    if (match.crystalBuffReady) parts.push("💎각성");
+    return parts.join(" · ");
   }
 
   function executePlayerAction(actionType) {
@@ -2228,7 +2354,9 @@
     };
 
     const heroTileBefore = getSpecialTileAt(match.heroR, match.heroC);
-    const powerMult = heroTileBefore && heroTileBefore.type === "power" ? 1 + GAME_CONFIG.powerTileBonus : 1;
+    const stagePowerBonus = stage.stageNumber === 3 ? 0.4 : GAME_CONFIG.powerTileBonus;
+    const powerMult = heroTileBefore && heroTileBefore.type === "power" ? 1 + stagePowerBonus : 1;
+    const stageCritUltMult = stage.stageNumber === 5 ? 1.2 : 1;
 
     if (actionType === "moveUp" || actionType === "moveDown" || actionType === "moveLeft" || actionType === "moveRight") {
       const dr = actionType === "moveUp" ? -1 : actionType === "moveDown" ? 1 : 0;
@@ -2304,7 +2432,44 @@
         const step = getCardinalStepToward(match.heroR, match.heroC, target.r, target.c);
         match.heroFacing = target.c >= match.heroC ? 1 : -1;
         const dist = manhattanDist(match.heroR, match.heroC, target.r, target.c);
-        if (dist > 1) {
+
+        // 영웅별 사거리·기동 차별화:
+        // - cat: 최대 2칸 암살 돌진
+        // - slime / celestialFox: 제자리 원거리 사격 유지 (사거리 10칸 이내)
+        // - dragonKnight: 사거리 2칸 창 찌르기 유지
+        // - otter: 사거리 > 1이면 1칸 전진
+        if (hero.id === "cat") {
+          for (let dashStep = 0; dashStep < 2; dashStep += 1) {
+            if (manhattanDist(match.heroR, match.heroC, target.r, target.c) <= 1) break;
+            const s2 = getCardinalStepToward(match.heroR, match.heroC, target.r, target.c);
+            const drTile = match.heroR + s2.dr;
+            const dcTile = match.heroC + s2.dc;
+            if (!getEnemyAt(drTile, dcTile)) {
+              match.heroR = drTile;
+              match.heroC = dcTile;
+            } else {
+              break;
+            }
+          }
+        } else if (hero.id === "slime" || hero.id === "celestialFox") {
+          if (dist > 10) {
+            const drTile = match.heroR + step.dr;
+            const dcTile = match.heroC + step.dc;
+            if (!getEnemyAt(drTile, dcTile)) {
+              match.heroR = drTile;
+              match.heroC = dcTile;
+            }
+          }
+        } else if (hero.id === "dragonKnight") {
+          if (dist > 2) {
+            const drTile = match.heroR + step.dr;
+            const dcTile = match.heroC + step.dc;
+            if (!getEnemyAt(drTile, dcTile)) {
+              match.heroR = drTile;
+              match.heroC = dcTile;
+            }
+          }
+        } else if (dist > 1) {
           const drTile = match.heroR + step.dr;
           const dcTile = match.heroC + step.dc;
           if (!getEnemyAt(drTile, dcTile)) {
@@ -2315,9 +2480,15 @@
 
         const newDist = manhattanDist(match.heroR, match.heroC, target.r, target.c);
         const targetPat = getEnemyPatternObj(target);
+        const rageMult = getDragonRageMult();
+        const crystalMult = match.crystalBuffReady ? 1.25 : 1;
         let dmg = hero.attackDmg + (hasRelic("flameBlade") ? 6 : 0);
-        if (newDist > 1) dmg = Math.max(9, Math.round(dmg * 0.85));
-        dmg = Math.round(dmg * powerMult);
+        if (newDist > 1 && hero.id !== "slime" && hero.id !== "celestialFox" && !(hero.id === "dragonKnight" && newDist <= 2)) {
+          dmg = Math.max(9, Math.round(dmg * 0.85));
+        }
+        dmg = Math.round(dmg * powerMult * rageMult * crystalMult);
+        match.crystalBuffReady = false;
+        match.dragonFuryForced = false;
         if (combo) {
           dmg = Math.round(dmg * combo.dmgMult);
         }
@@ -2331,9 +2502,9 @@
 
         if (targetPat.type === "guard" && !(combo && combo.id === "aegisBreaker")) {
           dmg = Math.max(5, Math.round(dmg * hero.armorPierceRatio));
-          turnNotes.push(combo ? `★ 콤보 오의 [${combo.name}] [${target.name}] ${dmg}(관통)! ★` : `[${target.name}] 관통 검기(${dmg})`);
+          turnNotes.push(combo ? `★ 콤보 오의 [${combo.name}] [${target.name}] ${dmg}(관통)! ★` : `[${target.name}] 관통(${dmg})`);
         } else if (targetPat.type === "charge") {
-          dmg += hero.breakBonusDmg + (hasRelic("thunderSigil") ? 12 : 0);
+          dmg += Math.round((hero.breakBonusDmg + (hasRelic("thunderSigil") ? 12 : 0)) * stageCritUltMult);
           if (hasRelic("thunderSigil")) {
             match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
           }
@@ -2344,19 +2515,74 @@
         } else if (combo) {
           turnNotes.push(`★ 콤보 오의 [${combo.name}] [${target.name}] ${dmg}! ★`);
         } else {
-          turnNotes.push(`${isBackstab ? "등 뒤 급습! " : ""}[${target.name}] 검기(${dmg})`);
+          turnNotes.push(`${isBackstab ? "등 뒤 급습! " : ""}[${hero.attackName}] [${target.name}] (${dmg})`);
         }
 
         target.hp = Math.max(0, target.hp - dmg);
         playerOffensiveSuccess = true;
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1 + (hasRelic("manaCrystal") ? 1 : 0));
+        if (combo && stage.stageNumber === 4) {
+          match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
+          turnNotes.push("비전 맥동 MP+1");
+        }
         match.score += dmg * 3 + (isBackstab ? 25 : 0) + (combo ? combo.scoreBonus : 0);
 
         const preTargetR = target.r;
         const preTargetC = target.c;
         const preTargetPos = getCellCenter(preTargetR, preTargetC);
         const splashHits = [];
+        const heroExtraHits = [];
         let kb = { moved: false, hitWall: false, wallDmg: 0, collidedEnemy: null, collideDmg: 0, hitSpike: false };
+
+        // 영웅별 기본기 고유 추가 효과
+        if (hero.id === "otter") {
+          getAliveEnemies().forEach((other) => {
+            if (other.uid !== target.uid && manhattanDist(other.r, other.c, preTargetR, preTargetC) <= 1) {
+              other.hp = Math.max(0, other.hp - 7);
+              match.score += 24;
+              heroExtraHits.push({ uid: other.uid, dmg: 7, hpAfter: other.hp, pos: getCellCenter(other.r, other.c), label: "파도 -7", beam: true });
+            }
+          });
+          if (heroExtraHits.length) turnNotes.push(`인접 파도 연쇄 +7`);
+        } else if (hero.id === "cat") {
+          if (match.markedEnemyUid === target.uid && isBackstab) {
+            target.hp = Math.max(0, target.hp - 11);
+            match.score += 40;
+            turnNotes.push(`표식 폭발 +11`);
+          }
+          match.markedEnemyUid = target.hp > 0 ? target.uid : null;
+        } else if (hero.id === "slime") {
+          const bounceTarget = getAliveEnemies()
+            .filter((other) => other.uid !== target.uid && manhattanDist(other.r, other.c, preTargetR, preTargetC) <= 3)
+            .sort((a, b) => manhattanDist(a.r, a.c, preTargetR, preTargetC) - manhattanDist(b.r, b.c, preTargetR, preTargetC))[0];
+          if (bounceTarget) {
+            bounceTarget.hp = Math.max(0, bounceTarget.hp - 8);
+            match.score += 28;
+            heroExtraHits.push({ uid: bounceTarget.uid, dmg: 8, hpAfter: bounceTarget.hp, pos: getCellCenter(bounceTarget.r, bounceTarget.c), label: "도탄 -8", projFrom: preTargetPos });
+            turnNotes.push(`젤리 도탄 [${bounceTarget.name}] -8`);
+          }
+        } else if (hero.id === "dragonKnight") {
+          const behindR = preTargetR + step.dr;
+          const behindC = preTargetC + step.dc;
+          const rearEnemy = getEnemyAt(behindR, behindC, target.uid);
+          if (rearEnemy) {
+            const pierceDmg = Math.max(8, Math.round(dmg * 0.75));
+            rearEnemy.hp = Math.max(0, rearEnemy.hp - pierceDmg);
+            match.score += pierceDmg * 2;
+            heroExtraHits.push({ uid: rearEnemy.uid, dmg: pierceDmg, hpAfter: rearEnemy.hp, pos: getCellCenter(rearEnemy.r, rearEnemy.c), label: `관통 -${pierceDmg}`, beam: true });
+            turnNotes.push(`용창 2체 관통 [${rearEnemy.name}] -${pierceDmg}`);
+          }
+        } else if (hero.id === "celestialFox") {
+          const chainTarget = getAliveEnemies()
+            .filter((other) => other.uid !== target.uid && manhattanDist(other.r, other.c, match.heroR, match.heroC) <= 5)
+            .sort((a, b) => manhattanDist(a.r, a.c, preTargetR, preTargetC) - manhattanDist(b.r, b.c, preTargetR, preTargetC))[0];
+          if (chainTarget) {
+            chainTarget.hp = Math.max(0, chainTarget.hp - 11);
+            match.score += 36;
+            heroExtraHits.push({ uid: chainTarget.uid, dmg: 11, hpAfter: chainTarget.hp, pos: getCellCenter(chainTarget.r, chainTarget.c), label: "성광 -11", beam: true });
+            turnNotes.push(`성광 연쇄 [${chainTarget.name}] -11`);
+          }
+        }
 
         if (combo) {
           if (combo.id === "skybreakerDrop") {
@@ -2390,7 +2616,7 @@
           toX: toPos.x,
           toY: toPos.y,
           dir: atkDir,
-          jumpHeight: combo && combo.id === "skybreakerDrop" ? 38 : heroStartR !== match.heroR || heroStartC !== match.heroC ? 14 : 0
+          jumpHeight: combo && combo.id === "skybreakerDrop" ? 38 : hero.id === "cat" ? 22 : heroStartR !== match.heroR || heroStartC !== match.heroC ? 14 : 0
         });
         scheduleVisual(115, () => {
           const ev = visual.enemyVisuals.get(target.uid);
@@ -2401,16 +2627,34 @@
           visual.displayHeroHp = match.heroHp;
           visual.shakeMs = 130;
           visual.shakeAmp = isBackstab ? 4.5 : 2.8;
-          if (newDist > 1) spawnProjectile(toPos.x, toPos.y, preTargetPos.x, preTargetPos.y, hero.slashColor, 11);
+          if (newDist > 1 || hero.id === "slime" || hero.id === "celestialFox") {
+            spawnProjectile(toPos.x, toPos.y, preTargetPos.x, preTargetPos.y, hero.slashColor, 11);
+          }
           spawnSlashArc(preTargetPos.x - atkDir * 6, preTargetPos.y, atkDir, combo ? combo.color : hero.slashColor, combo ? 42 : 34);
+          if (hero.id === "cat") {
+            spawnSlashArc(preTargetPos.x + atkDir * 4, preTargetPos.y - 4, -atkDir, "#c084fc", 30);
+          }
           spawnSparks(preTargetPos.x, preTargetPos.y, atkDir, isBackstab ? 13 : 9, "#facc15", 1.1);
           spawnFloatingText(combo ? `${combo.name} -${dmg}` : isBackstab ? `급습 -${dmg}!` : `-${dmg}`, preTargetPos.x, preTargetPos.y - 34, isBackstab || combo ? "#facc15" : "#ffffff", isBackstab || Boolean(combo));
+
+          heroExtraHits.forEach((eh) => {
+            const eev = visual.enemyVisuals.get(eh.uid);
+            if (eev) {
+              eev.displayHp = eh.hpAfter;
+              eev.hitFlashMs = 140;
+            }
+            if (eh.projFrom) spawnProjectile(eh.projFrom.x, eh.projFrom.y, eh.pos.x, eh.pos.y, hero.projColor, 9);
+            else if (eh.beam) spawnBreathBeam(preTargetPos.x, preTargetPos.y, eh.pos.x, eh.pos.y, hero.slashColor);
+            spawnSparks(eh.pos.x, eh.pos.y, atkDir, 7, hero.slashColor, 0.9);
+            spawnFloatingText(eh.label, eh.pos.x, eh.pos.y - 28, hero.slashColor, false);
+          });
+
           if (kb.moved) {
             setEnemyPose(target.uid, "knockback", 200, { fromX: preTargetPos.x, fromY: preTargetPos.y, toX: postTargetPos.x, toY: postTargetPos.y, dir: atkDir, jumpHeight: 14 });
           } else {
             setEnemyPose(target.uid, "hurt", 190, { dir: atkDir });
           }
-          if (!combo) SoundEngine.triggerEventSound("slash");
+          if (!combo) SoundEngine.triggerEventSound("slash", hero.soundPitch);
         });
         if (combo) {
           triggerComboArtVisuals(combo, hero.id, fromPos, toPos, preTargetPos, preTargetR, atkDir, splashHits);
@@ -2433,8 +2677,12 @@
         match.heroFacing = atkDir;
         const targetPat = getEnemyPatternObj(target);
 
+        const rageMult = getDragonRageMult();
+        const crystalMult = match.crystalBuffReady ? 1.25 : 1;
         let dmg = hero.skillDmg + (hasRelic("stormCore") ? 10 : 0);
-        dmg = Math.round(dmg * powerMult);
+        dmg = Math.round(dmg * powerMult * rageMult * crystalMult);
+        match.crystalBuffReady = false;
+        match.dragonFuryForced = false;
         if (combo) {
           dmg = Math.round(dmg * combo.dmgMult);
         }
@@ -2443,8 +2691,13 @@
           dmg = Math.round(dmg * (1 + bonus));
           match.backstabReady = false;
         }
+        if (hero.id === "cat" && match.markedEnemyUid === target.uid) {
+          dmg += 11;
+          match.markedEnemyUid = null;
+          turnNotes.push("표식 폭파(+11)");
+        }
         if (targetPat.type === "charge") {
-          dmg += hero.breakBonusDmg + (hasRelic("thunderSigil") ? 12 : 0);
+          dmg += Math.round((hero.breakBonusDmg + (hasRelic("thunderSigil") ? 12 : 0)) * stageCritUltMult);
           if (hasRelic("thunderSigil")) {
             match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
           }
@@ -2453,6 +2706,10 @@
 
         target.hp = Math.max(0, target.hp - dmg);
         playerOffensiveSuccess = true;
+        if (combo && stage.stageNumber === 4) {
+          match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
+          turnNotes.push("비전 맥동 MP+1");
+        }
         match.score += dmg * 3 + 22 + (combo ? combo.scoreBonus : 0);
 
         if (hero.skillHeal > 0) {
@@ -2472,6 +2729,8 @@
             match.heroC = bc;
             match.heroFacing = -atkDir;
           }
+          match.backstabReady = true;
+          turnNotes.push("급습 재장전");
         }
 
         const splashHits = [];
@@ -2508,7 +2767,42 @@
           turnNotes.push(`[${hero.skillName}] [${target.name}] ${dmg} 피해 + 넉백`);
         }
 
-        const kb = applyKnockback2D(target, push.dr, push.dc, combo ? combo.knockSteps : 1, turnNotes);
+        // 영웅별 스킬 고유 효과
+        if (hero.id === "otter") {
+          match.tidalShield = Math.min(2, match.tidalShield + 1);
+          const minC = Math.min(match.heroC, preTargetC);
+          const maxC = Math.max(match.heroC, preTargetC);
+          getAliveEnemies().forEach((other) => {
+            if (other.uid !== target.uid && other.r === preTargetR && other.c >= minC && other.c <= maxC) {
+              other.hp = Math.max(0, other.hp - 9);
+              match.score += 30;
+              splashHits.push({ uid: other.uid, dmg: 9, hpAfter: other.hp, pos: getCellCenter(other.r, other.c) });
+            }
+          });
+        } else if (hero.id === "slime") {
+          if (transmuteSpecialTile(preTargetR, preTargetC, "spike")) {
+            turnNotes.push("산성 웅덩이 생성");
+          }
+        } else if (hero.id === "dragonKnight") {
+          getAliveEnemies().forEach((other) => {
+            if (other.uid !== target.uid && manhattanDist(other.r, other.c, preTargetR, preTargetC) <= 1 && !splashHits.some((x) => x.uid === other.uid)) {
+              other.hp = Math.max(0, other.hp - 8);
+              match.score += 28;
+              splashHits.push({ uid: other.uid, dmg: 8, hpAfter: other.hp, pos: getCellCenter(other.r, other.c) });
+            }
+          });
+        } else if (hero.id === "celestialFox") {
+          getAliveEnemies().forEach((other) => {
+            if (other.uid !== target.uid && manhattanDist(other.r, other.c, preTargetR, preTargetC) <= 1 && !splashHits.some((x) => x.uid === other.uid)) {
+              other.hp = Math.max(0, other.hp - 9);
+              match.score += 32;
+              splashHits.push({ uid: other.uid, dmg: 9, hpAfter: other.hp, pos: getCellCenter(other.r, other.c) });
+            }
+          });
+        }
+
+        const skillKnockSteps = hero.id === "dragonKnight" ? Math.max(2, combo ? combo.knockSteps : 2) : combo ? combo.knockSteps : 1;
+        const kb = applyKnockback2D(target, push.dr, push.dc, skillKnockSteps, turnNotes);
         const hpAfterSkill = target.hp;
         if (hasRelic("manaCrystal")) match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
 
@@ -2523,7 +2817,7 @@
           } else {
             spawnProjectile(toPos.x, toPos.y, preTargetPos.x, preTargetPos.y, combo ? combo.color : hero.projColor, combo ? 16 : 14);
           }
-          if (!combo) SoundEngine.triggerEventSound("skill");
+          if (!combo) SoundEngine.triggerEventSound("skill", hero.soundPitch);
         });
         scheduleVisual(145, () => {
           const ev = visual.enemyVisuals.get(target.uid);
@@ -2593,22 +2887,44 @@
       match.heroHp += healed;
       match.score += 15;
 
+      let guardExtraText = "";
+      if (hero.id === "otter") {
+        match.tidalShield = Math.min(2, match.tidalShield + 1);
+        guardExtraText = ` · 철갑 ${match.tidalShield}/2`;
+      } else if (hero.id === "cat") {
+        match.backstabReady = true;
+        guardExtraText = " · 은신 급습 준비";
+      } else if (hero.id === "slime") {
+        if (transmuteSpecialTile(match.heroR, match.heroC, "heal")) {
+          guardExtraText = " · 💚치유의 샘 연성";
+        }
+      } else if (hero.id === "dragonKnight") {
+        match.dragonFuryForced = true;
+        guardExtraText = " · 🔥역린 +25% 점화";
+      } else if (hero.id === "celestialFox") {
+        guardExtraText = " · 원거리 반사 결계";
+      }
+
       const hpPos = getCellCenter(match.heroR, match.heroC);
       setHeroPose("guard", 420, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: match.heroFacing });
       if (!persisted.settings.reduceMotion) visual.heroGuardMs = 520;
       scheduleVisual(70, () => {
         visual.displayHeroHp = match.heroHp;
-        spawnShockwave(hpPos.x, hpPos.y, "#22c55e", 36);
-        spawnSparks(hpPos.x, hpPos.y, 0, 8, "#4ade80", 0.75);
-        spawnFloatingText(healed > 0 ? `방어 +${healed}HP` : `방어 +${gained}MP`, hpPos.x, hpPos.y - 34, "#22c55e", false);
+        spawnShockwave(hpPos.x, hpPos.y, hero.id === "dragonKnight" ? "#fb923c" : hero.id === "cat" ? "#a855f7" : "#22c55e", 38);
+        spawnSparks(hpPos.x, hpPos.y, 0, 10, hero.slashColor, 0.8);
+        spawnFloatingText(healed > 0 ? `${hero.guardName} +${healed}HP` : `${hero.guardName} +${gained}MP`, hpPos.x, hpPos.y - 34, hero.slashColor, false);
         SoundEngine.triggerEventSound("focus");
       });
-      turnNotes.push(`방어·집중(MP +${gained}${healed > 0 ? `, +${healed} HP` : ""})`);
+      turnNotes.push(`[${hero.guardName}](MP +${gained}${healed > 0 ? `, +${healed} HP` : ""}${guardExtraText})`);
     } else if (actionType === "ultimate") {
       const alive = getAliveEnemies();
       if (match.heroMp >= GAME_CONFIG.ultCost && alive.length > 0) {
         match.heroMp = hasRelic("manaCrystal") ? 1 : 0;
-        const baseUlt = Math.round((hero.ultDmg + (hasRelic("stormCore") ? 10 : 0)) * powerMult);
+        const rageMult = getDragonRageMult();
+        const crystalMult = match.crystalBuffReady ? 1.25 : 1;
+        const baseUlt = Math.round((hero.ultDmg + (hasRelic("stormCore") ? 10 : 0)) * powerMult * rageMult * crystalMult * stageCritUltMult);
+        match.crystalBuffReady = false;
+        match.dragonFuryForced = false;
         const bonus = match.backstabReady ? (hasRelic("shadowCloak") ? 0.6 : GAME_CONFIG.backstabBonusRatio) : 0;
         match.backstabReady = false;
         playerOffensiveSuccess = true;
@@ -2691,40 +3007,122 @@
       } else {
         dodgedByUlt = true;
         const primary = findPrimaryTarget(false);
-        const away = primary ? getCardinalStepToward(primary.r, primary.c, match.heroR, match.heroC) : { dr: 0, dc: -1 };
-        const nr = Math.max(0, Math.min(GAME_CONFIG.gridRows - 1, match.heroR + away.dr));
-        const nc = Math.max(0, Math.min(GAME_CONFIG.gridCols - 1, match.heroC + away.dc));
         const fromPos = getCellCenter(heroStartR, heroStartC);
-        if (!getEnemyAt(nr, nc)) {
-          match.heroR = nr;
-          match.heroC = nc;
+        let evadeDesc = hero.evadeName || "긴급 회피";
+
+        if (hero.id === "celestialFox") {
+          const warpCandidates = [];
+          if (match.tacticalCrystal && match.tacticalCrystal.active) {
+            warpCandidates.push({ r: match.tacticalCrystal.r, c: match.tacticalCrystal.c, prio: 3 });
+          }
+          match.specialTiles.forEach((sp) => {
+            if (sp.type === "power" || sp.type === "heal") {
+              warpCandidates.push({ r: sp.r, c: sp.c, prio: sp.type === "power" ? 2 : 1 });
+            }
+          });
+          const validWarp = warpCandidates
+            .filter((pt) => !(pt.r === match.heroR && pt.c === match.heroC) && !getEnemyAt(pt.r, pt.c) && !dangerBeforeTurn.has(cellKey(pt.r, pt.c)))
+            .sort((a, b) => b.prio - a.prio)[0];
+          if (validWarp) {
+            match.heroR = validWarp.r;
+            match.heroC = validWarp.c;
+          } else {
+            const away = primary ? getCardinalStepToward(primary.r, primary.c, match.heroR, match.heroC) : { dr: 0, dc: -1 };
+            const nr = Math.max(0, Math.min(GAME_CONFIG.gridRows - 1, match.heroR + away.dr * 2));
+            const nc = Math.max(0, Math.min(GAME_CONFIG.gridCols - 1, match.heroC + away.dc * 2));
+            if (!getEnemyAt(nr, nc)) {
+              match.heroR = nr;
+              match.heroC = nc;
+            }
+          }
+        } else if (hero.id === "slime") {
+          const away = primary ? getCardinalStepToward(primary.r, primary.c, match.heroR, match.heroC) : { dr: 0, dc: -1 };
+          for (let stepTry = 2; stepTry >= 1; stepTry -= 1) {
+            const nr = Math.max(0, Math.min(GAME_CONFIG.gridRows - 1, match.heroR + away.dr * stepTry));
+            const nc = Math.max(0, Math.min(GAME_CONFIG.gridCols - 1, match.heroC + away.dc * stepTry));
+            if (!getEnemyAt(nr, nc) && (nr !== match.heroR || nc !== match.heroC)) {
+              match.heroR = nr;
+              match.heroC = nc;
+              break;
+            }
+          }
+        } else if (hero.id === "cat" && primary) {
+          const sideSpots = [
+            { r: primary.r - 1, c: primary.c },
+            { r: primary.r + 1, c: primary.c },
+            { r: primary.r, c: primary.c + 1 },
+            { r: primary.r, c: primary.c - 1 }
+          ].filter((pt) => pt.r >= 0 && pt.r < GAME_CONFIG.gridRows && pt.c >= 0 && pt.c < GAME_CONFIG.gridCols && !getEnemyAt(pt.r, pt.c) && !(pt.r === match.heroR && pt.c === match.heroC));
+          const bestSpot = sideSpots.sort((a, b) => manhattanDist(match.heroR, match.heroC, a.r, a.c) - manhattanDist(match.heroR, match.heroC, b.r, b.c))[0];
+          if (bestSpot) {
+            match.heroR = bestSpot.r;
+            match.heroC = bestSpot.c;
+          }
+          match.backstabReady = true;
+          match.markedEnemyUid = primary.uid;
+        } else if (hero.id === "dragonKnight" && primary) {
+          const stepTo = getCardinalStepToward(match.heroR, match.heroC, primary.r, primary.c);
+          const nr = match.heroR + stepTo.dr;
+          const nc = match.heroC + stepTo.dc;
+          if (nr >= 0 && nr < GAME_CONFIG.gridRows && nc >= 0 && nc < GAME_CONFIG.gridCols && !getEnemyAt(nr, nc)) {
+            match.heroR = nr;
+            match.heroC = nc;
+          }
+          match.dragonFuryForced = true;
+          getAliveEnemies().forEach((e) => {
+            if (manhattanDist(e.r, e.c, match.heroR, match.heroC) <= 1) {
+              e.hp = Math.max(0, e.hp - 8);
+              match.score += 24;
+            }
+          });
+        } else {
+          if (hero.id === "otter") match.tidalShield = Math.min(2, match.tidalShield + 1);
+          const away = primary ? getCardinalStepToward(primary.r, primary.c, match.heroR, match.heroC) : { dr: 0, dc: -1 };
+          const nr = Math.max(0, Math.min(GAME_CONFIG.gridRows - 1, match.heroR + away.dr));
+          const nc = Math.max(0, Math.min(GAME_CONFIG.gridCols - 1, match.heroC + away.dc));
+          if (!getEnemyAt(nr, nc)) {
+            match.heroR = nr;
+            match.heroC = nc;
+          }
         }
+
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
         match.score += 12;
         const toPos = getCellCenter(match.heroR, match.heroC);
-        setHeroPose("dash", 220, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 20 });
-        SoundEngine.triggerEventSound("dash");
+        setHeroPose("dash", 220, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 22 });
+        SoundEngine.triggerEventSound("dash", hero.soundPitch);
         scheduleVisual(50, () => spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, match.heroFacing));
-        scheduleVisual(160, () => spawnFloatingText("긴급 백스텝!", toPos.x, toPos.y - 32, "#38bdf8", false));
-        turnNotes.push(`긴급 회피(${match.heroR + 1}행 ${match.heroC + 1}열 · MP +1)`);
+        scheduleVisual(160, () => {
+          spawnShockwave(toPos.x, toPos.y, hero.slashColor, 38);
+          spawnFloatingText(`${evadeDesc}!`, toPos.x, toPos.y - 32, hero.slashColor, false);
+        });
+        turnNotes.push(`${evadeDesc}(${match.heroR + 1}행 ${match.heroC + 1}열 · MP +1)`);
       }
     } else {
       return false;
     }
 
-    // 영웅 이동 후 바닥 특수 타일 효과 처리
+    // 영웅 이동 후 전술 수정 & 바닥 특수 타일 효과 처리
+    tryConsumeHeroCrystal(turnNotes);
     const landedTile = getSpecialTileAt(match.heroR, match.heroC);
     if (landedTile) {
-      if (landedTile.type === "spike" && (match.heroR !== heroStartR || match.heroC !== heroStartC) && !hasRelic("spikeGreaves")) {
-        match.heroHp = Math.max(0, match.heroHp - GAME_CONFIG.heroSpikeStepDmg);
-        turnNotes.push(`가시 함정 밟음(-${GAME_CONFIG.heroSpikeStepDmg} HP)`);
-        const hpPos = getCellCenter(match.heroR, match.heroC);
-        scheduleVisual(180, () => {
-          visual.displayHeroHp = match.heroHp;
-          spawnFloatingText(`함정 -${GAME_CONFIG.heroSpikeStepDmg}`, hpPos.x, hpPos.y - 28, "#f43f5e", false);
-        });
+      if (landedTile.type === "spike" && (match.heroR !== heroStartR || match.heroC !== heroStartC)) {
+        if (hero.id === "slime") {
+          const acidHeal = Math.min(match.heroMaxHp - match.heroHp, 4);
+          if (acidHeal > 0) match.heroHp += acidHeal;
+          turnNotes.push("산성 웅덩이 흡수(+4 HP)");
+        } else if (!hasRelic("spikeGreaves")) {
+          match.heroHp = Math.max(0, match.heroHp - GAME_CONFIG.heroSpikeStepDmg);
+          turnNotes.push(`가시 함정 밟음(-${GAME_CONFIG.heroSpikeStepDmg} HP)`);
+          const hpPos = getCellCenter(match.heroR, match.heroC);
+          scheduleVisual(180, () => {
+            visual.displayHeroHp = match.heroHp;
+            spawnFloatingText(`함정 -${GAME_CONFIG.heroSpikeStepDmg}`, hpPos.x, hpPos.y - 28, "#f43f5e", false);
+          });
+        }
       } else if (landedTile.type === "heal") {
-        const healAmt = Math.min(match.heroMaxHp - match.heroHp, GAME_CONFIG.healTileAmt);
+        const stageHealTile = stage.stageNumber === 1 ? 9 : GAME_CONFIG.healTileAmt;
+        const healAmt = Math.min(match.heroMaxHp - match.heroHp, stageHealTile);
         if (healAmt > 0) {
           match.heroHp += healAmt;
           turnNotes.push(`치유의 샘(+${healAmt} HP)`);
@@ -2735,6 +3133,43 @@
           });
         }
       }
+    }
+
+    // 히든 영웅(성각 여우 루미나) 3수 공명 패시브: 매 3번째 행동마다 전체 성뢰 낙하 + MP+1
+    if (hero.id === "celestialFox") {
+      match.foxResonance += 1;
+      const aliveForRes = getAliveEnemies();
+      if (match.foxResonance >= 3 && aliveForRes.length > 0) {
+        match.foxResonance = 0;
+        match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
+        turnNotes.push("✦성각 공명 3/3! 전체 성뢰 +8 & MP+1");
+        const resTargets = aliveForRes.map((e) => {
+          e.hp = Math.max(0, e.hp - 8);
+          match.score += 32;
+          return { uid: e.uid, hpAfter: e.hp, pos: getCellCenter(e.r, e.c) };
+        });
+        scheduleVisual(205, () => {
+          resTargets.forEach((rt) => {
+            const ev = visual.enemyVisuals.get(rt.uid);
+            if (ev) {
+              ev.displayHp = rt.hpAfter;
+              ev.hitFlashMs = 150;
+            }
+            spawnMeteor(rt.pos.x, rt.pos.y, "#e879f9");
+            spawnFloatingText("성뢰 -8", rt.pos.x, rt.pos.y - 30, "#f0abfc", false);
+          });
+        });
+      }
+    }
+
+    // 적 처치 보너스: 고양이 학살 본능(MP+1) 및 흡혈 송곳니
+    const slainCountNow = [...prevAliveUids].filter((uid) => {
+      const e = match.enemies.find((x) => x.uid === uid);
+      return e && e.hp <= 0;
+    }).length;
+    if (slainCountNow > 0 && hero.id === "cat") {
+      match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
+      turnNotes.push("학살 본능(MP+1)");
     }
 
     // 보스 2페이즈 각성 체크
@@ -2849,19 +3284,36 @@
         });
       } else if (heroInDanger && scaledDmg > 0) {
         let incoming = scaledDmg;
-        const guardRatio = hasRelic("ironAegis") ? 0.85 : GAME_CONFIG.guardDamageReduction;
+        const baseGuardRatio = hasRelic("ironAegis") ? 0.85 : GAME_CONFIG.guardDamageReduction;
+        const guardRatio = hero.id === "celestialFox" ? Math.max(baseGuardRatio, 0.75) : baseGuardRatio;
         let parryTriggered = false;
         let parryDmg = 0;
 
         if (playerGuarding) {
           incoming = Math.max(1, Math.round(incoming * (1 - guardRatio)));
-          if (distToHero <= 1) {
+          if (distToHero <= 1 || hero.id === "celestialFox") {
             parryTriggered = true;
             parryDmg = hero.guardReflectDmg + (hasRelic("flameBlade") ? 6 : 0) + (hasRelic("ironAegis") ? 8 : 0);
             enemy.hp = Math.max(0, enemy.hp - parryDmg);
             match.score += parryDmg * 4 + 18;
-            turnNotes.push(`패링 반격(${parryDmg})`);
+            turnNotes.push(hero.id === "celestialFox" && distToHero > 1 ? `시공 반사(${parryDmg})` : `패링 반격(${parryDmg})`);
+            if (hero.id === "otter" && distToHero <= 1 && enemy.hp > 0) {
+              const pDir = getCardinalStepToward(match.heroR, match.heroC, enemy.r, enemy.c);
+              applyKnockback2D(enemy, pDir.dr, pDir.dc, 1, turnNotes);
+            }
           }
+        }
+
+        if (hero.id === "otter" && match.tidalShield > 0 && incoming > 0) {
+          match.tidalShield -= 1;
+          incoming = Math.max(1, incoming - 3);
+          getAliveEnemies().forEach((other) => {
+            if (manhattanDist(other.r, other.c, match.heroR, match.heroC) <= 1) {
+              other.hp = Math.max(0, other.hp - 6);
+              match.score += 18;
+            }
+          });
+          turnNotes.push("해류 철갑 반격(-3피해·인접6)");
         }
 
         match.heroHp = Math.max(0, match.heroHp - incoming);
@@ -2985,6 +3437,19 @@
     }
 
     match.turn += 1;
+    match.stageTurnCounter += 1;
+    if ((stage.stageNumber === 3 || stage.stageNumber === 5) && match.stageTurnCounter === 5 && (!match.tacticalCrystal || !match.tacticalCrystal.active)) {
+      const candidates = [
+        { r: 2, c: 5 },
+        { r: 1, c: 6 },
+        { r: 3, c: 6 }
+      ];
+      const openCell = candidates.find((pt) => !(pt.r === match.heroR && pt.c === match.heroC) && !getEnemyAt(pt.r, pt.c));
+      if (openCell) {
+        match.tacticalCrystal = { r: openCell.r, c: openCell.c, active: true };
+        turnNotes.push("💎보스전 전술 수정 재생성!");
+      }
+    }
     refreshAllEnemyTelegraphs();
     const nextTurnNum = match.turn;
     scheduleVisual(maxScheduledBeatEnd, () => {
@@ -3355,9 +3820,11 @@
       }
     }
 
+    const activeHero = match.phase === "READY" ? selectedHero : hero;
+    const passiveSummary = match.phase === "PLAYING" ? getHeroPassiveBadgeText(activeHero) : activeHero.passiveName;
     dom.battleLogText.textContent = match.lastLog;
     const relicTags = match.relics.length ? ` · 유물 ${match.relics.map((r) => r.name).join(",")}` : "";
-    dom.selectedHeroSummary.textContent = `선택: ${selectedHero.name} (${match.heroR + 1}행 ${match.heroC + 1}열)${
+    dom.selectedHeroSummary.textContent = `선택: ${selectedHero.name} [${passiveSummary}] (${match.heroR + 1}행 ${match.heroC + 1}열)${
       match.backstabReady ? " [급습 대기]" : ""
     }${relicTags}`;
 
@@ -3369,7 +3836,6 @@
       card.setAttribute("aria-checked", !locked && card.dataset.heroId === persisted.selectedHeroId ? "true" : "false");
     });
 
-    const activeHero = match.phase === "READY" ? selectedHero : hero;
     const filled = "◆".repeat(match.heroMp);
     const empty = "◇".repeat(Math.max(0, GAME_CONFIG.maxMp - match.heroMp));
     dom.mpIndicator.textContent = `마나(MP): ${filled}${empty} (${match.heroMp} / ${GAME_CONFIG.maxMp})`;
@@ -3389,9 +3855,12 @@
 
     const attackPrimed = primedInfo.primed && primedInfo.nextAction === "attack";
     dom.cmdAttack.classList.toggle("combo-primed", attackPrimed);
+    if (dom.cmdAttackName) {
+      dom.cmdAttackName.textContent = attackPrimed ? primedInfo.combo.name : activeHero.attackName || "기본 공격";
+    }
     dom.cmdAttackDesc.textContent = attackPrimed
       ? `★ 콤보 발동: ${primedInfo.combo.name} (${primedInfo.combo.recipeText})!`
-      : `최근접 적 ${atkVal} 피해 (멀면 1칸 돌진 · MP +1)`;
+      : `피해 ${atkVal} · ${activeHero.attackDescHint || "MP +1"}`;
 
     const skillPrimed = primedInfo.primed && primedInfo.nextAction === "skill";
     const skillReady = match.heroMp >= GAME_CONFIG.skillCost || (skillPrimed && match.heroMp >= 1);
@@ -3404,14 +3873,17 @@
     } else if (match.heroMp >= GAME_CONFIG.skillCost) {
       dom.cmdSkillName.textContent = activeHero.skillName;
       dom.cmdSkillBadge.textContent = "MP 2";
-      dom.cmdSkillDesc.textContent = `원거리 ${activeHero.skillDmg + (hasRelic("stormCore") ? 10 : 0)} + 넉백(충돌 추가타)`;
+      dom.cmdSkillDesc.textContent = `피해 ${activeHero.skillDmg + (hasRelic("stormCore") ? 10 : 0)} + 넉백(충돌 추가타)`;
     } else {
       dom.cmdSkillName.textContent = "마나 충전";
       dom.cmdSkillBadge.textContent = "MP +2";
       dom.cmdSkillDesc.textContent = `기력 +2 충전 (2 MP 시 ${activeHero.skillName} 개방)`;
     }
 
-    dom.cmdGuardDesc.textContent = `피해 ${hasRelic("ironAegis") ? "85" : "70"}%↓ · +${activeHero.focusHeal} HP · 인접 반격`;
+    if (dom.cmdGuardName) {
+      dom.cmdGuardName.textContent = activeHero.guardName || "방어·집중";
+    }
+    dom.cmdGuardDesc.textContent = `피해 ${activeHero.id === "celestialFox" ? "75" : hasRelic("ironAegis") ? "85" : "70"}%↓ · +${activeHero.focusHeal} HP · ${activeHero.guardDescHint || "인접 반격"}`;
 
     const ultReady = match.heroMp >= GAME_CONFIG.ultCost;
     dom.cmdUlt.classList.toggle("ult-ready", ultReady);
@@ -3420,9 +3892,9 @@
       dom.cmdUltBadge.textContent = "MP 4";
       dom.cmdUltDesc.textContent = `전체 적 ${activeHero.ultDmg + (hasRelic("stormCore") ? 10 : 0)} 광역 폭발 + 2칸 넉백!`;
     } else {
-      dom.cmdUltName.textContent = "긴급 회피";
+      dom.cmdUltName.textContent = activeHero.evadeName || "긴급 회피";
       dom.cmdUltBadge.textContent = "MP +1";
-      dom.cmdUltDesc.textContent = `적 반대 1칸 백스텝 (4 MP 시 ${activeHero.ultName})`;
+      dom.cmdUltDesc.textContent = `${activeHero.evadeDescHint || "백스텝"} (4 MP: ${activeHero.ultName})`;
     }
 
     dom.storageStatusBadge.className = "storage-badge";
@@ -3705,6 +4177,16 @@
       ctx.strokeStyle = "#facc15";
       ctx.lineWidth = 2;
       ctx.strokeRect(-spritePxW / 2 - 2, -spritePxH - 2, spritePxW + 4, spritePxH + 4);
+    }
+
+    if (opts.heroRageAura) {
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(-spritePxW / 2 - 3, -spritePxH - 3, spritePxW + 6, spritePxH + 6);
+    } else if (opts.tidalAura) {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-spritePxW / 2 - 3, -spritePxH - 3, spritePxW + 6, spritePxH + 6);
     }
 
     if (opts.phase2Aura) {
@@ -4144,7 +4626,14 @@
     ctx.fillStyle = "#f8fafc";
     ctx.font = "700 10.5px Pretendard, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`HP ${visual.displayHeroHp} / ${match.heroMaxHp}`, 28, 51);
+    ctx.fillText(`HP ${visual.displayHeroHp}/${match.heroMaxHp}`, 28, 51);
+    const passiveTag = getHeroPassiveBadgeText(hero);
+    if (passiveTag) {
+      ctx.fillStyle = "#93c5fd";
+      ctx.textAlign = "right";
+      ctx.font = "800 10px Pretendard, sans-serif";
+      ctx.fillText(passiveTag, 243, 51, 130);
+    }
 
     // 중앙 스테이지 배너
     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
@@ -4156,10 +4645,10 @@
     ctx.textAlign = "center";
     ctx.fillText(`STAGE ${stage.stageNumber}/5 · ${stage.name}`, 390, 26);
 
-    // 특수 타일 범례 안내
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "700 10.5px Pretendard, sans-serif";
-    ctx.fillText("🔺가시함정(+15)  💚치유의샘(+6HP)  ⚡마력증폭(+25%)", 390, 50);
+    // 스테이지 지형 규칙 & 특수 타일 범례 안내
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 10.3px Pretendard, sans-serif";
+    ctx.fillText(`지형: ${stage.biomeTag} · 💎전술수정(MP+2/폭발18)`, 390, 50, 264);
 
     // 우측 최우선 타겟 적 상태 HUD
     const primary = findPrimaryTarget(false);
@@ -4248,6 +4737,25 @@
       }
     }
 
+    // 💎 전술 수정 오브젝트 렌더링
+    if (match.tacticalCrystal && match.tacticalCrystal.active) {
+      const cPos = getCellCenter(match.tacticalCrystal.r, match.tacticalCrystal.c);
+      const bob = reduce || isPaused ? 0 : Math.sin(visual.animClockMs / 180) * 2.5;
+      ctx.save();
+      ctx.translate(Math.round(cPos.x), Math.round(cPos.y + bob));
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-9, -11, 18, 18);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-7, -9, 14, 14);
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(-3, -5, 6, 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 9.5px Pretendard, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("💎수정", 0, 17);
+      ctx.restore();
+    }
+
     // 2D 마우스 호버 셀 & 이동/공격 가이드 커서
     if (visual.hoverCell && match.phase === "PLAYING") {
       const hr = visual.hoverCell.r;
@@ -4333,6 +4841,8 @@
       isPaused,
       {
         backstabReady: match.backstabReady,
+        heroRageAura: hero.id === "dragonKnight" && getDragonRageMult() > 1.05,
+        tidalAura: hero.id === "otter" && match.tidalShield > 0,
         showHeroBarrier: !reduce && (visual.heroGuardMs > 0 || visual.heroAnim.pose === "guard")
       }
     );
@@ -4380,10 +4890,11 @@
 
       const orderNums = ["①", "②", "③", "④"];
       const intentIcon = pat.type === "stunned" ? "💫" : pat.type === "guard" ? "🛡" : pat.type === "charge" ? "⚡" : "⚔";
-      const chipText = `${orderNums[idx] || idx + 1}${intentIcon}`;
+      const markTag = match.heroId === "cat" && match.markedEnemyUid === e.uid ? "🎯" : "";
+      const chipText = `${orderNums[idx] || idx + 1}${intentIcon}${markTag}`;
       ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-      ctx.fillRect(Math.round(ex - 28), Math.round(ey - 17), 22, 12);
-      ctx.fillStyle = pat.type === "charge" ? "#fde047" : "#f8fafc";
+      ctx.fillRect(Math.round(ex - 28), Math.round(ey - 17), markTag ? 32 : 22, 12);
+      ctx.fillStyle = markTag ? "#facc15" : pat.type === "charge" ? "#fde047" : "#f8fafc";
       ctx.font = "800 9px Pretendard, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText(chipText, Math.round(ex - 27), Math.round(ey - 8));

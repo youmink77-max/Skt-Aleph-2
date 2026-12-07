@@ -150,10 +150,10 @@
               <button type="button" id="cmd-attack" class="cmd-btn" data-action="attack">
                 <span class="cmd-top">
                   <span class="key-cap">Z</span>
-                  <strong class="cmd-name">검기 공격</strong>
+                  <strong id="cmd-attack-name" class="cmd-name">파도 베기</strong>
                   <span class="cmd-badge">MP +1</span>
                 </span>
-                <span id="cmd-attack-desc" class="cmd-desc">가까운 적 타격 · 멀면 1칸 돌진 베기</span>
+                <span id="cmd-attack-desc" class="cmd-desc">가까운 적 타격 · 인접 파도 연쇄</span>
               </button>
 
               <button type="button" id="cmd-skill" class="cmd-btn" data-action="skill">
@@ -168,7 +168,7 @@
               <button type="button" id="cmd-guard" class="cmd-btn" data-action="guard">
                 <span class="cmd-top">
                   <span class="key-cap">C</span>
-                  <strong class="cmd-name">방어·집중</strong>
+                  <strong id="cmd-guard-name" class="cmd-name">해류 철벽진</strong>
                   <span class="cmd-badge">MP +2</span>
                 </span>
                 <span id="cmd-guard-desc" class="cmd-desc">피해 70%↓ · 체력 회복 · 인접 반격</span>
@@ -194,11 +194,11 @@
           <ul class="rule-list">
             <li><strong>성공·실패 조건</strong>: <strong>5스테이지</strong>(숲→회랑→용암 골렘→암흑 마법사→2페이즈 심연의 암흑룡)를 돌파하면 승리, <strong>영웅 HP 0</strong>이면 패배합니다. (턴 제한 <strong>12초</strong>)</li>
             <li><strong>명확한 턴제 교대</strong>: <strong>1. 아군 행동</strong>(이동·공격·스킬·방어·필살기) → <strong>2. 생존 적 순차 응수</strong>(보드 위 ①·②·③ 예고 순서·타일 표시)로 진행됩니다.</li>
-            <li><strong>컷인 초필살기 &amp; 히든 영웅</strong>: 4 MP 완충 시 <kbd>V</kbd>로 <strong>영웅 전용 컷인 초필살기</strong>가 발동하며, 기본 4영웅 모두 클리어 시 <strong>히든 5번째 영웅 [성각 여우 루미나]</strong>가 해금됩니다.</li>
-            <li><strong>2D 공간·지형·충돌 전술</strong>:
+            <li><strong>5영웅 고유 개성 &amp; 히든</strong>: 영웅마다 전용 패시브·기본기(<kbd>Z</kbd>)·스킬(<kbd>X</kbd>)·방어(<kbd>C</kbd>)·이동(<kbd>V</kbd>)이 다르며, 기본 4영웅 클리어 시 <strong>히든 [성각 여우 루미나]</strong>가 해금됩니다.</li>
+            <li><strong>2D 지형 · 전술 수정 · 충돌</strong>:
               <span class="tactic-chips">
-                <span class="tactic-chip">🔺 가시(+15) · 💚 샘(+6HP) · ⚡ 증폭(+25%)</span>
-                <span class="tactic-chip">교차 대시 급습(+30%) · 벽(+12)/적(+14) 충돌 기절</span>
+                <span class="tactic-chip">🔺 가시(+15) · 💚 샘 · ⚡ 증폭 · 💎 수정(MP+2/폭발18)</span>
+                <span class="tactic-chip">교차 급습(+30%) · 벽/적 충돌 · 스테이지 지형 효과</span>
               </span>
             </li>
           </ul>
