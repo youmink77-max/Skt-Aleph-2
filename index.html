@@ -29,6 +29,7 @@
       </div>
 
       <div class="utility-controls" role="toolbar" aria-label="게임 환경 및 진행 제어">
+        <button type="button" id="btn-screen-mode" class="util-btn" aria-pressed="false">화면: 기본 (F)</button>
         <button type="button" id="btn-pause" class="util-btn" aria-pressed="false">일시정지 (P)</button>
         <button type="button" id="btn-mute" class="util-btn" aria-pressed="false">효과음: 켜짐 (M)</button>
         <button type="button" id="btn-motion" class="util-btn" aria-pressed="false">움직임 줄이기: 꺼짐</button>
@@ -59,6 +60,19 @@
               </div>
             </div>
             <span class="hud-stat elapsed-stat">경과 <strong id="hud-elapsed">00:00.0</strong></span>
+          </div>
+        </div>
+
+        <!-- 명확한 턴 페이즈 순서 및 전술 콤보·보유 유물 요약 스트립 -->
+        <div id="turn-phase-strip" class="turn-phase-strip" aria-label="현재 턴 진행 단계 및 보유 유물">
+          <div class="phase-order" role="status" aria-live="polite">
+            <span id="phase-step-player" class="phase-pill is-active">1. 아군 턴 (명령 대기)</span>
+            <span class="phase-arrow" aria-hidden="true">▶</span>
+            <span id="phase-step-enemy" class="phase-pill">2. 적군 턴 (예고 응수)</span>
+          </div>
+          <div class="build-status-group">
+            <span id="hud-combo" class="combo-pill">전술 콤보 0</span>
+            <span id="hud-relic-chips" class="relic-mini-list">유물 미장착</span>
           </div>
         </div>
 
@@ -96,7 +110,7 @@
         <!-- 대표 도트 영웅 4종 선택 로스터 -->
         <div class="roster-section">
           <div class="sub-header">
-            <h3 class="sub-title">대표 도트 영웅 선택 <span class="sub-hint">(동물 2종 · 판타지 2종)</span></h3>
+            <h3 class="sub-title">대표 도트 영웅 선택 <span id="roster-sub-hint" class="sub-hint">(동물 2 · 판타지 2 · 4영웅 정복 시 히든 해금)</span></h3>
             <span id="selected-hero-summary" class="hero-summary-tag">선택됨: 조개기사 수달 · (3행 2열)</span>
           </div>
           <div id="hero-roster" class="hero-roster" role="radiogroup" aria-label="출전 도트 영웅 선택">
@@ -177,22 +191,22 @@
         <section class="info-card pixel-surface" aria-labelledby="rules-heading">
           <h2 id="rules-heading" class="card-heading">5×12 2D 전술 규칙 및 조작</h2>
           <ul class="rule-list">
-            <li><strong>성공(승리) 조건</strong>: <strong>5스테이지</strong>(숲→회랑→용암 골렘→암흑 마법사→2페이즈 심연의 암흑룡)를 유물 강화와 함께 돌파하면 승리합니다.</li>
-            <li><strong>실패(패배) 조건</strong>: <strong>영웅 HP가 0</strong>이 되면 패배합니다. (턴 제한 <strong>12초</strong> 초과 시 적 기습 피해)</li>
+            <li><strong>성공·실패 조건</strong>: <strong>5스테이지</strong>(숲→회랑→용암 골렘→암흑 마법사→2페이즈 심연의 암흑룡)를 돌파하면 승리, <strong>영웅 HP 0</strong>이면 패배합니다. (턴 제한 <strong>12초</strong>)</li>
+            <li><strong>명확한 턴제 교대</strong>: <strong>1. 아군 행동</strong>(이동·공격·스킬·방어·필살기) → <strong>2. 생존 적 순차 응수</strong>(보드 위 ①·②·③ 예고 순서·타일 표시)로 진행됩니다.</li>
+            <li><strong>컷인 초필살기 &amp; 히든 영웅</strong>: 4 MP 완충 시 <kbd>V</kbd>로 <strong>영웅 전용 컷인 초필살기</strong>가 발동하며, 기본 4영웅 모두 클리어 시 <strong>히든 5번째 영웅 [성각 여우 루미나]</strong>가 해금됩니다.</li>
             <li><strong>2D 공간·지형·충돌 전술</strong>:
               <span class="tactic-chips">
                 <span class="tactic-chip">🔺 가시(+15) · 💚 샘(+6HP) · ⚡ 증폭(+25%)</span>
-                <span class="tactic-chip">적 뒤 교차 대시 → 급습 +30%</span>
-                <span class="tactic-chip">벽(+12)·적끼리(+14) 충돌 기절</span>
+                <span class="tactic-chip">교차 대시 급습(+30%) · 벽(+12)/적(+14) 충돌 기절</span>
               </span>
             </li>
           </ul>
           <div class="controls-summary" aria-label="키보드 및 마우스 조작 요약">
-            <h3 class="mini-heading">조작 키 (1입력 = 1턴 즉시 반영)</h3>
+            <h3 class="mini-heading">조작 키 &amp; 화면 모드 (1입력 = 1턴 즉시 반영)</h3>
             <div class="key-row">
-              <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> (<kbd>WASD</kbd>) 4방향 이동 · 교차 대시</span>
-              <span><kbd>Z</kbd>(<kbd>1</kbd>) 공격 · <kbd>X</kbd>(<kbd>2</kbd>) 스킬 · <kbd>C</kbd>(<kbd>3</kbd>) 방어 · <kbd>V</kbd>(<kbd>4</kbd>) 필살기</span>
-              <span>유물 보상 시 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 선택 · <kbd>P</kbd> 일시정지 · <kbd>R</kbd> 초기화</span>
+              <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> (<kbd>WASD</kbd>) 또는 보드 타일 클릭 이동·공격</span>
+              <span><kbd>Z</kbd>(<kbd>1</kbd>) 공격 · <kbd>X</kbd>(<kbd>2</kbd>) 스킬 · <kbd>C</kbd>(<kbd>3</kbd>) 방어 · <kbd>V</kbd>(<kbd>4</kbd>) 컷인 필살기</span>
+              <span>유물 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> · <kbd>F</kbd> 화면 확대(기본/와이드/전체화면) · <kbd>P</kbd> 정지 · <kbd>R</kbd> 재시작</span>
             </div>
           </div>
         </section>
