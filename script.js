@@ -1173,10 +1173,11 @@
           playSweep(660, 990, 0.07, 0.12, "triangle", 0.6);
           break;
         case "ultimate":
-          playSweep(260, 620, 0, 0.14, "triangle", 0.58);
-          playSweep(523, 1046, 0.12, 0.18, "square", 0.65);
-          playSweep(980, 170, 0.34, 0.24, "sawtooth", 0.75);
-          playNoiseHit(0.32, 0.22, 850, 0.72);
+          playSweep(240 * pm, 580 * pm, 0, 0.18, "triangle", 0.56);
+          playSweep(440 * pm, 880 * pm, 0.18, 0.28, "square", 0.6);
+          playSweep(660 * pm, 1320 * pm, 0.48, 0.38, "triangle", 0.62);
+          playSweep(1100 * pm, 190 * pm, 0.96, 0.32, "sawtooth", 0.72);
+          playNoiseHit(0.95, 0.26, 900, 0.65);
           break;
         case "comboArt":
           playSweep(440, 880, 0, 0.08, "square", 0.6);
@@ -1538,6 +1539,8 @@
     hoverCell: null,
     screenMode: "normal", // normal | cockpit | wide | theater
     cockpitDrawerOpen: false,
+    activeClip: null,
+    turnQueue: [],
     ultCutin: null,
     ultFieldEffects: [],
     comboEffects: [],
@@ -1577,7 +1580,13 @@
           r: e.r,
           c: e.c,
           facing: e.facing,
+          isBoss: Boolean(e.isBoss),
+          phase2: Boolean(e.phase2),
+          stunned: Boolean(e.stunned),
           hitFlashMs: 0,
+          dyingMs: 0,
+          maxDyingMs: 360,
+          visible: true,
           anim: createUnitAnimState("idle", e.facing),
           deadHold: false
         });
@@ -1591,18 +1600,28 @@
         ev.r = e.r;
         ev.c = e.c;
         ev.facing = e.facing;
+        ev.isBoss = Boolean(e.isBoss);
+        ev.phase2 = Boolean(e.phase2);
+        ev.stunned = Boolean(e.stunned);
+        ev.dyingMs = 0;
+        ev.visible = true;
         ev.anim = createUnitAnimState("idle", e.facing);
         ev.deadHold = false;
       }
     });
-    for (const uid of visual.enemyVisuals.keys()) {
-      if (!aliveIds.has(uid)) {
+    for (const [uid, ev] of visual.enemyVisuals.entries()) {
+      if (!aliveIds.has(uid) && (!ev || ev.dyingMs <= 0)) {
         visual.enemyVisuals.delete(uid);
       }
     }
   }
 
+  let recordingClip = null;
+
   function flushVisualTimeline() {
+    recordingClip = null;
+    visual.activeClip = null;
+    visual.turnQueue.length = 0;
     visual.scheduledEvents.length = 0;
     visual.ultCutin = null;
     visual.ultFieldEffects.length = 0;
@@ -1640,16 +1659,64 @@
     visual.floatingTexts.length = 0;
   }
 
+  function applyEnemyHitVisual(uid, hpAfter, hitFlashMs = 160) {
+    const ev = visual.enemyVisuals.get(uid);
+    if (!ev) return;
+    ev.displayHp = Math.max(0, hpAfter);
+    ev.hitFlashMs = Math.max(ev.hitFlashMs, hitFlashMs);
+    if (hpAfter <= 0 && ev.dyingMs <= 0 && ev.visible !== false) {
+      ev.dyingMs = 360;
+      ev.maxDyingMs = 360;
+      ev.stunned = false;
+      spawnShockwave(ev.x, ev.y, "#facc15", 38);
+      spawnSparks(ev.x, ev.y, -ev.facing, 14, "#fde047", 1.15);
+    }
+  }
+
   function scheduleVisual(delayMs, fn) {
     if (persisted.settings.reduceMotion) return;
-    if (delayMs <= 0) {
+    const clampedDelay = Math.max(0, delayMs);
+    if (recordingClip) {
+      recordingClip.events.push({ delayMs: clampedDelay, fn, fired: false });
+      recordingClip.durationMs = Math.max(recordingClip.durationMs, clampedDelay + 170);
+      return;
+    }
+    if (clampedDelay <= 0) {
       fn();
       return;
     }
-    if (visual.scheduledEvents.length >= 28) {
+    if (visual.scheduledEvents.length >= 48) {
       visual.scheduledEvents.shift();
     }
-    visual.scheduledEvents.push({ delayMs, fn });
+    visual.scheduledEvents.push({ delayMs: clampedDelay, fn });
+  }
+
+  function startVisualClip(clip) {
+    if (!clip) return;
+    clip.events.sort((a, b) => a.delayMs - b.delayMs);
+    clip.elapsedMs = 0;
+    visual.activeClip = clip;
+    for (let i = 0; i < clip.events.length; i += 1) {
+      const ev = clip.events[i];
+      if (!ev.fired && ev.delayMs <= 0) {
+        ev.fired = true;
+        ev.fn();
+      }
+    }
+  }
+
+  function commitVisualClip(clip) {
+    if (!clip || persisted.settings.reduceMotion) return;
+    if (!clip.events.length && !clip.onComplete) return;
+    if (!visual.activeClip) {
+      startVisualClip(clip);
+    } else {
+      if (visual.turnQueue.length >= 16) {
+        const dropIdx = visual.turnQueue.findIndex((c) => !c.isUlt && !c.isStageClear);
+        if (dropIdx >= 0) visual.turnQueue.splice(dropIdx, 1);
+      }
+      visual.turnQueue.push(clip);
+    }
   }
 
   function setHeroPose(pose, durationMs, opts = {}) {
@@ -2379,7 +2446,7 @@
     return triggered;
   }
 
-  function checkStageClearOrVictory(turnNotes) {
+  function checkStageClearOrVictory(turnNotes, ultCutinTriggered = false) {
     if (getAliveEnemies().length > 0) {
       return { ended: false, stageCleared: false };
     }
@@ -2388,15 +2455,74 @@
     match.score += 200 * clearedStage.stageNumber;
 
     if (match.stageIndex >= STAGES.length - 1) {
-      finishMatch("VICTORY", `Stage 5 심연의 암흑룡 격파 (남은 체력 ${match.heroHp})`);
+      if (persisted.settings.reduceMotion || !recordingClip) {
+        finishMatch("VICTORY", `Stage 5 심연의 암흑룡 격파 (남은 체력 ${match.heroHp})`);
+        return { ended: true, stageCleared: false };
+      }
+
+      match.phase = "STAGE_CLEAR";
+      const clearDelay = ultCutinTriggered ? 2200 : 520;
+      const heroEndHp = match.heroHp;
+      scheduleVisual(clearDelay, () => {
+        SoundEngine.triggerEventSound("victory");
+        const hpPos = getCellCenter(match.heroR, match.heroC);
+        spawnShockwave(hpPos.x, hpPos.y, "#facc15", 82);
+        spawnSparks(hpPos.x, hpPos.y, 0, 22, "#facc15", 1.3);
+        visual.stageBanner = {
+          title: "★ FINAL BOSS DEFEATED! ★",
+          sub: "심연의 암흑룡 격파 · 최종 결과 집계 중...",
+          lifeMs: 1100,
+          maxLifeMs: 1100
+        };
+        updateTurnPhaseDOM();
+      });
+      recordingClip.isStageClear = true;
+      recordingClip.durationMs = Math.max(recordingClip.durationMs, clearDelay + 1150);
+      recordingClip.onComplete = () => {
+        if (match.phase === "STAGE_CLEAR") {
+          finishMatch("VICTORY", `Stage 5 심연의 암흑룡 격파 (남은 체력 ${heroEndHp})`);
+        }
+      };
+      match.lastLog = "★ 최종 보스 [심연의 암흑룡] 격파! 승리 연출 후 결과 창이 열립니다...";
+      syncAllUI();
       return { ended: true, stageCleared: false };
     }
 
-    // 스테이지 1~4 클리어 시 3택 1 유물 보상 화면 진입
-    match.phase = "REWARD";
+    // 스테이지 1~4 클리어 시 충분히 격파 연출을 보여준 뒤 3택 1 유물 보상 화면 오픈
     match.rewardChoices = generateRelicChoices();
-    match.lastLog = `Stage ${clearedStage.stageNumber} [${clearedStage.name}] 돌파! 유물 3개 중 1개를 선택하세요 (1·2·3 또는 클릭).`;
-    SoundEngine.triggerEventSound("relic");
+    if (persisted.settings.reduceMotion || !recordingClip) {
+      match.phase = "REWARD";
+      match.lastLog = `Stage ${clearedStage.stageNumber} [${clearedStage.name}] 돌파! 유물 3개 중 1개를 선택하세요 (1·2·3 또는 클릭).`;
+      SoundEngine.triggerEventSound("relic");
+      syncAllUI();
+      return { ended: false, stageCleared: true };
+    }
+
+    match.phase = "STAGE_CLEAR";
+    const clearDelay = ultCutinTriggered ? 2200 : 480;
+    scheduleVisual(clearDelay, () => {
+      SoundEngine.triggerEventSound("relic");
+      const hpPos = getCellCenter(match.heroR, match.heroC);
+      spawnShockwave(hpPos.x, hpPos.y, "#facc15", 68);
+      spawnSparks(hpPos.x, hpPos.y, 0, 18, "#facc15", 1.2);
+      visual.stageBanner = {
+        title: `★ STAGE ${clearedStage.stageNumber} CLEAR! ★`,
+        sub: `${clearedStage.name} 돌파 · 잠시 후 유물 3택 1이 열립니다`,
+        lifeMs: 1350,
+        maxLifeMs: 1350
+      };
+      updateTurnPhaseDOM();
+    });
+    recordingClip.isStageClear = true;
+    recordingClip.durationMs = Math.max(recordingClip.durationMs, clearDelay + 1380);
+    recordingClip.onComplete = () => {
+      if (match.phase === "STAGE_CLEAR") {
+        match.phase = "REWARD";
+        match.lastLog = `Stage ${clearedStage.stageNumber} [${clearedStage.name}] 돌파! 유물 3개 중 1개를 선택하세요 (1·2·3 또는 클릭).`;
+        syncAllUI();
+      }
+    };
+    match.lastLog = `★ Stage ${clearedStage.stageNumber} [${clearedStage.name}] 클리어! 잠시 후 유물 3택 1 선택 창이 열립니다...`;
     syncAllUI();
     return { ended: false, stageCleared: true };
   }
@@ -2465,82 +2591,97 @@
   }
 
   function executePlayerAction(actionType) {
-    if (match.phase === "PAUSED" || match.phase === "REWARD" || match.phase === "VICTORY" || match.phase === "DEFEAT") {
+    if (
+      match.phase === "PAUSED" ||
+      match.phase === "STAGE_CLEAR" ||
+      match.phase === "REWARD" ||
+      match.phase === "VICTORY" ||
+      match.phase === "DEFEAT"
+    ) {
       return false;
     }
 
     if (match.phase === "READY") {
       match = createFreshMatchState("PLAYING");
       clearVisualEffectsImmediately();
-    } else {
-      flushVisualTimeline();
     }
 
-    const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
-    const stage = getCurrentStage();
-    const dangerBeforeTurn = getAllDangerSet();
-    const heroStartR = match.heroR;
-    const heroStartC = match.heroC;
+    const turnClip = persisted.settings.reduceMotion
+      ? null
+      : {
+          events: [],
+          elapsedMs: 0,
+          durationMs: 360,
+          isUlt: false,
+          isStageClear: false,
+          onComplete: null
+        };
+    recordingClip = turnClip;
 
-    // 핵심 조작 1회 = 행동 반영 횟수 정확히 +1 (T02-C06, C12)
-    match.actionCount += 1;
-    match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
-    match.commandBuffer.push(actionType);
-    if (match.commandBuffer.length > 4) match.commandBuffer.shift();
-    const candCombo = detectComboArt(match.commandBuffer);
-    const prevAliveUids = new Set(getAliveEnemies().map((e) => e.uid));
+    try {
+      const hero = HEROES.find((h) => h.id === match.heroId) || getSelectedHero();
+      const stage = getCurrentStage();
+      const dangerBeforeTurn = getAllDangerSet();
+      const heroStartR = match.heroR;
+      const heroStartC = match.heroC;
 
-    let playerGuarding = false;
-    let dodgedByUlt = false;
-    let playerOffensiveSuccess = false;
-    let ultCutinTriggered = false;
-    let triggeredComboArt = null;
-    const brokeEnemyUids = new Set();
-    const turnNotes = [];
+      // 핵심 조작 1회 = 행동 반영 횟수 정확히 +1 (T02-C06, C12)
+      match.actionCount += 1;
+      match.turnRemainingMs = GAME_CONFIG.turnTimeLimitMs;
+      match.commandBuffer.push(actionType);
+      if (match.commandBuffer.length > 4) match.commandBuffer.shift();
+      const candCombo = detectComboArt(match.commandBuffer);
+      const prevAliveUids = new Set(getAliveEnemies().map((e) => e.uid));
 
-    const triggerComboArtVisuals = (combo, heroId, fromPos, toPos, targetPos, targetRow, atkDir, splashHits = []) => {
-      if (persisted.settings.reduceMotion || !combo) return;
-      visual.comboBanner = {
-        name: combo.name,
-        recipe: combo.recipeText,
-        color: combo.color,
-        accent: combo.accent,
-        lifeMs: 560,
-        maxLifeMs: 560
+      let playerGuarding = false;
+      let dodgedByUlt = false;
+      let playerOffensiveSuccess = false;
+      let ultCutinTriggered = false;
+      let triggeredComboArt = null;
+      const brokeEnemyUids = new Set();
+      const turnNotes = [];
+
+      const triggerComboArtVisuals = (combo, heroId, fromPos, toPos, targetPos, targetRow, atkDir, splashHits = []) => {
+        if (persisted.settings.reduceMotion || !combo) return;
+        scheduleVisual(0, () => {
+          visual.comboBanner = {
+            name: combo.name,
+            recipe: combo.recipeText,
+            color: combo.color,
+            accent: combo.accent,
+            lifeMs: 620,
+            maxLifeMs: 620
+          };
+        });
+        scheduleVisual(115, () => {
+          visual.screenFlashMs = 175;
+          visual.shakeMs = 240;
+          visual.shakeAmp = 5.8;
+          SoundEngine.triggerEventSound("comboArt");
+          pushBounded(visual.comboEffects, 10, {
+            id: combo.id,
+            heroId,
+            heroPos: { x: toPos.x, y: toPos.y },
+            fromPos: { x: fromPos.x, y: fromPos.y },
+            targetPos: { x: targetPos.x, y: targetPos.y },
+            targetRow,
+            dir: atkDir,
+            color: combo.color,
+            accent: combo.accent,
+            lifeMs: 560,
+            maxLifeMs: 560
+          });
+          spawnShockwave(targetPos.x, targetPos.y, combo.color, 58);
+          spawnShockwave(targetPos.x, targetPos.y, combo.accent, 38);
+          spawnSparks(targetPos.x, targetPos.y, atkDir, 18, combo.accent, 1.35);
+          spawnFloatingText(`★ ${combo.name}! ★`, targetPos.x, targetPos.y - 48, "#facc15", true);
+          splashHits.forEach((sh) => {
+            applyEnemyHitVisual(sh.uid, sh.hpAfter, 160);
+            spawnSparks(sh.pos.x, sh.pos.y, atkDir, 9, combo.color, 1.0);
+            spawnFloatingText(`연쇄 -${sh.dmg}`, sh.pos.x, sh.pos.y - 30, combo.color, false);
+          });
+        });
       };
-      scheduleVisual(115, () => {
-        visual.screenFlashMs = 175;
-        visual.shakeMs = 240;
-        visual.shakeAmp = 5.8;
-        SoundEngine.triggerEventSound("comboArt");
-        pushBounded(visual.comboEffects, 10, {
-          id: combo.id,
-          heroId,
-          heroPos: { x: toPos.x, y: toPos.y },
-          fromPos: { x: fromPos.x, y: fromPos.y },
-          targetPos: { x: targetPos.x, y: targetPos.y },
-          targetRow,
-          dir: atkDir,
-          color: combo.color,
-          accent: combo.accent,
-          lifeMs: 520,
-          maxLifeMs: 520
-        });
-        spawnShockwave(targetPos.x, targetPos.y, combo.color, 58);
-        spawnShockwave(targetPos.x, targetPos.y, combo.accent, 38);
-        spawnSparks(targetPos.x, targetPos.y, atkDir, 18, combo.accent, 1.35);
-        spawnFloatingText(`★ ${combo.name}! ★`, targetPos.x, targetPos.y - 48, "#facc15", true);
-        splashHits.forEach((sh) => {
-          const ev = visual.enemyVisuals.get(sh.uid);
-          if (ev) {
-            ev.displayHp = sh.hpAfter;
-            ev.hitFlashMs = 160;
-          }
-          spawnSparks(sh.pos.x, sh.pos.y, atkDir, 9, combo.color, 1.0);
-          spawnFloatingText(`연쇄 -${sh.dmg}`, sh.pos.x, sh.pos.y - 30, combo.color, false);
-        });
-      });
-    };
 
     const heroTileBefore = getSpecialTileAt(match.heroR, match.heroC);
     const stagePowerBonus = stage.stageNumber === 3 ? 0.4 : GAME_CONFIG.powerTileBonus;
@@ -2576,37 +2717,49 @@
           match.backstabReady = true;
           const toPos = getCellCenter(cr, cc);
           turnNotes.push(`교차 대시! (${cr + 1}행 ${cc + 1}열) · 급습 준비`);
-          setHeroPose("dash", 240, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 32 });
-          SoundEngine.triggerEventSound("dash");
+          const dashFacing = match.heroFacing;
+          scheduleVisual(0, () => {
+            setHeroPose("dash", 240, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: dashFacing, jumpHeight: 32 });
+            SoundEngine.triggerEventSound("dash", hero.soundPitch);
+          });
           [35, 95, 155].forEach((ms, idx) => {
             scheduleVisual(ms, () => {
               const p = (idx + 1) / 4;
-              spawnAfterimage(hero.id, fromPos.x + (toPos.x - fromPos.x) * p - 24, fromPos.y + (toPos.y - fromPos.y) * p - Math.sin(p * Math.PI) * 32 - 44, match.heroFacing);
+              spawnAfterimage(hero.id, fromPos.x + (toPos.x - fromPos.x) * p - 24, fromPos.y + (toPos.y - fromPos.y) * p - Math.sin(p * Math.PI) * 32 - 44, dashFacing);
             });
           });
           scheduleVisual(200, () => {
-            spawnSparks(toPos.x, toPos.y, -match.heroFacing, 8, hero.slashColor, 0.9);
+            spawnSparks(toPos.x, toPos.y, -dashFacing, 8, hero.slashColor, 0.9);
             spawnFloatingText("교차 대시!", toPos.x, toPos.y - 36, "#38bdf8", false);
           });
         } else {
           turnNotes.push(`적 앞 압박 스텝 (MP +1)`);
-          setHeroPose("move", 180, { fromX: fromPos.x, fromY: fromPos.y, toX: fromPos.x, toY: fromPos.y, dir: match.heroFacing, jumpHeight: 10 });
-          SoundEngine.triggerEventSound("step");
+          const stepFacing = match.heroFacing;
+          scheduleVisual(0, () => {
+            setHeroPose("move", 180, { fromX: fromPos.x, fromY: fromPos.y, toX: fromPos.x, toY: fromPos.y, dir: stepFacing, jumpHeight: 10 });
+            SoundEngine.triggerEventSound("step", hero.soundPitch);
+          });
         }
       } else if (tr >= 0 && tr < GAME_CONFIG.gridRows && tc >= 0 && tc < GAME_CONFIG.gridCols) {
         match.heroR = tr;
         match.heroC = tc;
         const toPos = getCellCenter(tr, tc);
         const dirLabel = dr < 0 ? "상" : dr > 0 ? "하" : dc < 0 ? "좌" : "우";
+        const moveFacing = match.heroFacing;
         turnNotes.push(`${dirLabel} 이동(${tr + 1}행 ${tc + 1}열 · MP +1)`);
-        setHeroPose("move", 200, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 15 });
-        SoundEngine.triggerEventSound("step");
-        scheduleVisual(55, () => spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, match.heroFacing));
-        scheduleVisual(170, () => spawnSparks(toPos.x, toPos.y + 8, -match.heroFacing, 5, "#cbd5e1", 0.65));
+        scheduleVisual(0, () => {
+          setHeroPose("move", 200, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: moveFacing, jumpHeight: 15 });
+          SoundEngine.triggerEventSound("step", hero.soundPitch);
+        });
+        scheduleVisual(55, () => spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, moveFacing));
+        scheduleVisual(170, () => spawnSparks(toPos.x, toPos.y + 8, -moveFacing, 5, "#cbd5e1", 0.65));
       } else {
+        const wallFacing = match.heroFacing;
         turnNotes.push(`벽 끝 기세 정돈 (MP +1)`);
-        setHeroPose("move", 170, { fromX: fromPos.x, fromY: fromPos.y, toX: fromPos.x, toY: fromPos.y, dir: match.heroFacing, jumpHeight: 9 });
-        SoundEngine.triggerEventSound("step");
+        scheduleVisual(0, () => {
+          setHeroPose("move", 170, { fromX: fromPos.x, fromY: fromPos.y, toX: fromPos.x, toY: fromPos.y, dir: wallFacing, jumpHeight: 9 });
+          SoundEngine.triggerEventSound("step", hero.soundPitch);
+        });
       }
     } else if (actionType === "attack") {
       const target = findPrimaryTarget(false);
@@ -2799,21 +2952,20 @@
         const postTargetPos = getCellCenter(target.r, target.c);
         const atkDir = target.c >= match.heroC ? 1 : -1;
 
-        setHeroPose(combo ? "skill" : "attack", combo ? 320 : 280, {
-          fromX: fromPos.x,
-          fromY: fromPos.y,
-          toX: toPos.x,
-          toY: toPos.y,
-          dir: atkDir,
-          jumpHeight: combo && combo.id === "skybreakerDrop" ? 38 : hero.id === "cat" ? 22 : heroStartR !== match.heroR || heroStartC !== match.heroC ? 14 : 0
+        scheduleVisual(0, () => {
+          setHeroPose(combo ? "skill" : "attack", combo ? 320 : 280, {
+            fromX: fromPos.x,
+            fromY: fromPos.y,
+            toX: toPos.x,
+            toY: toPos.y,
+            dir: atkDir,
+            jumpHeight: combo && combo.id === "skybreakerDrop" ? 38 : hero.id === "cat" ? 22 : heroStartR !== match.heroR || heroStartC !== match.heroC ? 14 : 0
+          });
         });
+        const heroHpAtAtk = match.heroHp;
         scheduleVisual(115, () => {
-          const ev = visual.enemyVisuals.get(target.uid);
-          if (ev) {
-            ev.displayHp = hpAfterHit;
-            ev.hitFlashMs = 150;
-          }
-          visual.displayHeroHp = match.heroHp;
+          applyEnemyHitVisual(target.uid, hpAfterHit, 160);
+          visual.displayHeroHp = heroHpAtAtk;
           visual.shakeMs = 130;
           visual.shakeAmp = isBackstab ? 4.5 : 2.8;
           if (newDist > 1 || hero.id === "slime" || hero.id === "celestialFox") {
@@ -2827,11 +2979,7 @@
           spawnFloatingText(combo ? `${combo.name} -${dmg}` : isBackstab ? `급습 -${dmg}!` : `-${dmg}`, preTargetPos.x, preTargetPos.y - 34, isBackstab || combo ? "#facc15" : "#ffffff", isBackstab || Boolean(combo));
 
           heroExtraHits.forEach((eh) => {
-            const eev = visual.enemyVisuals.get(eh.uid);
-            if (eev) {
-              eev.displayHp = eh.hpAfter;
-              eev.hitFlashMs = 140;
-            }
+            applyEnemyHitVisual(eh.uid, eh.hpAfter, 140);
             if (eh.projFrom) spawnProjectile(eh.projFrom.x, eh.projFrom.y, eh.pos.x, eh.pos.y, hero.projColor, 9);
             else if (eh.beam) spawnBreathBeam(preTargetPos.x, preTargetPos.y, eh.pos.x, eh.pos.y, hero.slashColor);
             spawnSparks(eh.pos.x, eh.pos.y, atkDir, 7, hero.slashColor, 0.9);
@@ -2999,7 +3147,11 @@
         const toPos = getCellCenter(match.heroR, match.heroC);
         const postTargetPos = getCellCenter(target.r, target.c);
 
-        setHeroPose("skill", 320, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: atkDir, jumpHeight: hero.id === "cat" || (combo && combo.id === "crimsonDragon") ? 28 : 8 });
+        const heroHpAtSkill = match.heroHp;
+        const skillExtraHits = !combo ? splashHits : [];
+        scheduleVisual(0, () => {
+          setHeroPose("skill", 320, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: atkDir, jumpHeight: hero.id === "cat" || (combo && combo.id === "crimsonDragon") ? 28 : 8 });
+        });
         scheduleVisual(65, () => {
           if (hero.id === "cat") {
             spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, atkDir);
@@ -3009,18 +3161,19 @@
           if (!combo) SoundEngine.triggerEventSound("skill", hero.soundPitch);
         });
         scheduleVisual(145, () => {
-          const ev = visual.enemyVisuals.get(target.uid);
-          if (ev) {
-            ev.displayHp = hpAfterSkill;
-            ev.hitFlashMs = 160;
-          }
-          visual.displayHeroHp = match.heroHp;
+          applyEnemyHitVisual(target.uid, hpAfterSkill, 160);
+          visual.displayHeroHp = heroHpAtSkill;
           visual.shakeMs = 150;
           visual.shakeAmp = 3.8;
           spawnSlashArc(preTargetPos.x, preTargetPos.y, atkDir, combo ? combo.color : hero.projColor, combo ? 44 : 36);
           spawnShockwave(preTargetPos.x, preTargetPos.y, combo ? combo.color : hero.projColor, combo ? 48 : 36);
           spawnSparks(preTargetPos.x, preTargetPos.y, atkDir, 12, combo ? combo.accent : hero.projColor, 1.15);
           spawnFloatingText(`${combo ? combo.name : hero.skillName} -${dmg}`, preTargetPos.x, preTargetPos.y - 34, combo ? combo.accent : hero.projColor, true);
+          skillExtraHits.forEach((sh) => {
+            applyEnemyHitVisual(sh.uid, sh.hpAfter, 140);
+            spawnSparks(sh.pos.x, sh.pos.y, atkDir, 7, hero.projColor, 0.9);
+            spawnFloatingText(`연쇄 -${sh.dmg}`, sh.pos.x, sh.pos.y - 28, hero.projColor, false);
+          });
           if (kb.moved) {
             setEnemyPose(target.uid, "knockback", 200, { fromX: preTargetPos.x, fromY: preTargetPos.y, toX: postTargetPos.x, toY: postTargetPos.y, dir: atkDir, jumpHeight: 14 });
           } else {
@@ -3035,14 +3188,9 @@
           const colTarget = kb.collidedEnemy;
           const colFinalHp = colTarget ? colTarget.hp : 0;
           scheduleVisual(230, () => {
-            const ev = visual.enemyVisuals.get(target.uid);
-            if (ev) ev.displayHp = targetFinalHp;
+            applyEnemyHitVisual(target.uid, targetFinalHp, 150);
             if (colTarget) {
-              const cev = visual.enemyVisuals.get(colTarget.uid);
-              if (cev) {
-                cev.displayHp = colFinalHp;
-                cev.hitFlashMs = 150;
-              }
+              applyEnemyHitVisual(colTarget.uid, colFinalHp, 150);
             }
             visual.shakeMs = 200;
             visual.shakeAmp = 5.5;
@@ -3059,7 +3207,10 @@
         const gained = match.heroMp - prevMp;
         match.score += 12;
         const hpPos = getCellCenter(match.heroR, match.heroC);
-        setHeroPose("guard", 230, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: match.heroFacing });
+        const chargeFacing = match.heroFacing;
+        scheduleVisual(0, () => {
+          setHeroPose("guard", 230, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: chargeFacing });
+        });
         scheduleVisual(75, () => {
           spawnShockwave(hpPos.x, hpPos.y, "#38bdf8", 34);
           spawnFloatingText(`마나 충전 +${gained}`, hpPos.x, hpPos.y - 32, "#38bdf8", false);
@@ -3095,14 +3246,18 @@
       }
 
       const hpPos = getCellCenter(match.heroR, match.heroC);
-      setHeroPose("guard", 420, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: match.heroFacing });
-      if (!persisted.settings.reduceMotion) visual.heroGuardMs = 520;
+      const guardFacing = match.heroFacing;
+      const heroHpAtGuard = match.heroHp;
+      scheduleVisual(0, () => {
+        setHeroPose("guard", 420, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: guardFacing });
+        visual.heroGuardMs = 520;
+      });
       scheduleVisual(70, () => {
-        visual.displayHeroHp = match.heroHp;
+        visual.displayHeroHp = heroHpAtGuard;
         spawnShockwave(hpPos.x, hpPos.y, hero.id === "dragonKnight" ? "#fb923c" : hero.id === "cat" ? "#a855f7" : "#22c55e", 38);
         spawnSparks(hpPos.x, hpPos.y, 0, 10, hero.slashColor, 0.8);
         spawnFloatingText(healed > 0 ? `${hero.guardName} +${healed}HP` : `${hero.guardName} +${gained}MP`, hpPos.x, hpPos.y - 34, hero.slashColor, false);
-        SoundEngine.triggerEventSound("focus");
+        SoundEngine.triggerEventSound("focus", hero.soundPitch);
       });
       turnNotes.push(`[${hero.guardName}](MP +${gained}${healed > 0 ? `, +${healed} HP` : ""}${guardExtraText})`);
     } else if (actionType === "ultimate") {
@@ -3118,25 +3273,30 @@
         match.backstabReady = false;
         playerOffensiveSuccess = true;
         ultCutinTriggered = true;
+        if (turnClip) turnClip.isUlt = true;
 
         const hpPos = getCellCenter(match.heroR, match.heroC);
+        const ultFacing = match.heroFacing;
         if (!persisted.settings.reduceMotion) {
-          visual.turnPhaseState = "ULT_CUTIN";
-          visual.ultCutin = {
-            heroId: hero.id,
-            heroName: hero.name,
-            ultTitle: hero.ultTitle || hero.ultName,
-            ultQuote: hero.ultQuote || "전력을 다한 필살 일격!",
-            bg: hero.cutinBg || "#1e1b4b",
-            accent: hero.cutinAccent || "#facc15",
-            lifeMs: 450,
-            maxLifeMs: 450
-          };
-          SoundEngine.triggerEventSound("ultimate");
-          setHeroPose("ultimate", 660, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: match.heroFacing, jumpHeight: 26 });
-          scheduleVisual(15, () => {
-            visual.screenFlashMs = 150;
-            spawnShockwave(hpPos.x, hpPos.y, hero.cutinAccent || "#facc15", 54);
+          scheduleVisual(0, () => {
+            visual.turnPhaseState = "ULT_CUTIN";
+            visual.ultCutin = {
+              heroId: hero.id,
+              heroName: hero.name,
+              ultTitle: hero.ultTitle || hero.ultName,
+              ultQuote: hero.ultQuote || "전력을 다한 필살 일격!",
+              bg: hero.cutinBg || "#1e1b4b",
+              accent: hero.cutinAccent || "#facc15",
+              lifeMs: 1350,
+              maxLifeMs: 1350
+            };
+            SoundEngine.triggerEventSound("ultimate", hero.soundPitch);
+            setHeroPose("ultimate", 1500, { fromX: hpPos.x, fromY: hpPos.y, toX: hpPos.x, toY: hpPos.y, dir: ultFacing, jumpHeight: 28 });
+            updateTurnPhaseDOM();
+          });
+          scheduleVisual(20, () => {
+            visual.screenFlashMs = 170;
+            spawnShockwave(hpPos.x, hpPos.y, hero.cutinAccent || "#facc15", 58);
           });
         }
 
@@ -3161,33 +3321,30 @@
           ultResults.push({ uid: e.uid, dmg, hpAfter: e.hp, prePos, postPos, kb });
         });
 
-        scheduleVisual(420, () => {
-          visual.screenFlashMs = 240;
-          visual.shakeMs = 280;
-          visual.shakeAmp = 6.5;
+        scheduleVisual(1300, () => {
+          visual.screenFlashMs = 280;
+          visual.shakeMs = 360;
+          visual.shakeAmp = 7.5;
+          SoundEngine.triggerEventSound("wallSlam");
           pushBounded(visual.ultFieldEffects, 10, {
             heroId: hero.id,
             accent: hero.cutinAccent || hero.slashColor,
             heroPos: { x: hpPos.x, y: hpPos.y },
             targets: ultResults.map((r) => ({ x: r.prePos.x, y: r.prePos.y })),
-            lifeMs: 480,
-            maxLifeMs: 480
+            lifeMs: 950,
+            maxLifeMs: 950
           });
           ultResults.forEach((res) => {
-            const ev = visual.enemyVisuals.get(res.uid);
-            if (ev) {
-              ev.displayHp = res.hpAfter;
-              ev.hitFlashMs = 240;
-            }
+            applyEnemyHitVisual(res.uid, res.hpAfter, 260);
             spawnBreathBeam(hpPos.x, hpPos.y, res.prePos.x, res.prePos.y, hero.slashColor);
-            spawnSlashArc(res.prePos.x, res.prePos.y, 1, hero.cutinAccent || "#facc15", 48);
-            spawnShockwave(res.prePos.x, res.prePos.y, hero.cutinAccent || "#facc15", 64);
-            spawnSparks(res.prePos.x, res.prePos.y, 1, 16, hero.cutinAccent || "#facc15", 1.35);
+            spawnSlashArc(res.prePos.x, res.prePos.y, 1, hero.cutinAccent || "#facc15", 50);
+            spawnShockwave(res.prePos.x, res.prePos.y, hero.cutinAccent || "#facc15", 68);
+            spawnSparks(res.prePos.x, res.prePos.y, 1, 18, hero.cutinAccent || "#facc15", 1.4);
             spawnFloatingText(`${hero.ultName} -${res.dmg}!`, res.prePos.x, res.prePos.y - 36, "#facc15", true);
             if (res.kb.moved) {
-              setEnemyPose(res.uid, "knockback", 240, { fromX: res.prePos.x, fromY: res.prePos.y, toX: res.postPos.x, toY: res.postPos.y, jumpHeight: 18 });
+              setEnemyPose(res.uid, "knockback", 260, { fromX: res.prePos.x, fromY: res.prePos.y, toX: res.postPos.x, toY: res.postPos.y, jumpHeight: 18 });
             } else {
-              setEnemyPose(res.uid, "hurt", 220);
+              setEnemyPose(res.uid, "hurt", 240);
             }
           });
         });
@@ -3278,9 +3435,12 @@
         match.heroMp = Math.min(GAME_CONFIG.maxMp, match.heroMp + 1);
         match.score += 12;
         const toPos = getCellCenter(match.heroR, match.heroC);
-        setHeroPose("dash", 220, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: match.heroFacing, jumpHeight: 22 });
-        SoundEngine.triggerEventSound("dash", hero.soundPitch);
-        scheduleVisual(50, () => spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, match.heroFacing));
+        const evadeFacing = match.heroFacing;
+        scheduleVisual(0, () => {
+          setHeroPose("dash", 220, { fromX: fromPos.x, fromY: fromPos.y, toX: toPos.x, toY: toPos.y, dir: evadeFacing, jumpHeight: 22 });
+          SoundEngine.triggerEventSound("dash", hero.soundPitch);
+        });
+        scheduleVisual(50, () => spawnAfterimage(hero.id, fromPos.x - 24, fromPos.y - 44, evadeFacing));
         scheduleVisual(160, () => {
           spawnShockwave(toPos.x, toPos.y, hero.slashColor, 38);
           spawnFloatingText(`${evadeDesc}!`, toPos.x, toPos.y - 32, hero.slashColor, false);
@@ -3337,13 +3497,9 @@
           match.score += 32;
           return { uid: e.uid, hpAfter: e.hp, pos: getCellCenter(e.r, e.c) };
         });
-        scheduleVisual(205, () => {
+        scheduleVisual(ultCutinTriggered ? 1360 : 205, () => {
           resTargets.forEach((rt) => {
-            const ev = visual.enemyVisuals.get(rt.uid);
-            if (ev) {
-              ev.displayHp = rt.hpAfter;
-              ev.hitFlashMs = 150;
-            }
+            applyEnemyHitVisual(rt.uid, rt.hpAfter, 150);
             spawnMeteor(rt.pos.x, rt.pos.y, "#e879f9");
             spawnFloatingText("성뢰 -8", rt.pos.x, rt.pos.y - 30, "#f0abfc", false);
           });
@@ -3365,7 +3521,9 @@
     const bossAwakened = checkBossPhase2Trigger(turnNotes);
     if (bossAwakened) {
       const bPos = getCellCenter(bossAwakened.r, bossAwakened.c);
-      scheduleVisual(210, () => {
+      scheduleVisual(ultCutinTriggered ? 1380 : 210, () => {
+        const bev = visual.enemyVisuals.get(bossAwakened.uid);
+        if (bev) bev.phase2 = true;
         visual.shakeMs = 260;
         visual.shakeAmp = 6;
         spawnShockwave(bPos.x, bPos.y, "#f43f5e", 72);
@@ -3385,8 +3543,9 @@
           match.heroHp += vampHeal;
           turnNotes.push(`흡혈 송곳니(+${vampHeal} HP)`);
           const hpPos = getCellCenter(match.heroR, match.heroC);
-          scheduleVisual(ultCutinTriggered ? 460 : 180, () => {
-            visual.displayHeroHp = match.heroHp;
+          const hpAfterVamp = match.heroHp;
+          scheduleVisual(ultCutinTriggered ? 1320 : 180, () => {
+            visual.displayHeroHp = hpAfterVamp;
             spawnFloatingText(`흡혈 +${vampHeal}`, hpPos.x, hpPos.y - 24, "#fb7185", false);
           });
         }
@@ -3394,7 +3553,7 @@
     }
 
     // 스테이지 클리어 / 최종 승리 판정
-    const clearResult = checkStageClearOrVictory(turnNotes);
+    const clearResult = checkStageClearOrVictory(turnNotes, ultCutinTriggered);
     if (clearResult.ended || clearResult.stageCleared) {
       return true;
     }
@@ -3405,11 +3564,14 @@
     let dodgedThisTurn = false;
     let tookUnguardedDamage = false;
     let lastHitCause = `Stage ${stage.stageNumber} 전투 불능`;
-    const beatBaseDelay = ultCutinTriggered ? 740 : 270;
+    const beatBaseDelay = ultCutinTriggered ? 2250 : 300;
     let maxScheduledBeatEnd = beatBaseDelay;
 
     if (!persisted.settings.reduceMotion && !ultCutinTriggered) {
-      visual.turnPhaseState = "PLAYER_ACT";
+      scheduleVisual(0, () => {
+        visual.turnPhaseState = "PLAYER_ACT";
+        updateTurnPhaseDOM();
+      });
     }
 
     aliveEnemies.forEach((enemy, idx) => {
@@ -3539,11 +3701,7 @@
           spawnFloatingText(`-${incoming}`, hx.x, hx.y - 30, "#ef4444", !playerGuarding);
 
           if (parryTriggered) {
-            const ev = visual.enemyVisuals.get(enemy.uid);
-            if (ev) {
-              ev.displayHp = enemyHpNow;
-              ev.hitFlashMs = 150;
-            }
+            applyEnemyHitVisual(enemy.uid, enemyHpNow, 150);
             setHeroPose("parry", 220, { dir: -enemyAtkDir });
             setEnemyPose(enemy.uid, "hurt", 180, { dir: -enemyAtkDir });
             spawnSlashArc(ex.x, ex.y, -enemyAtkDir, "#38bdf8", 34);
@@ -3608,7 +3766,7 @@
     });
 
     // 패링 등으로 적이 죽어 스테이지가 클리어됐는지 재확인
-    const postBeat2Clear = checkStageClearOrVictory(turnNotes);
+    const postBeat2Clear = checkStageClearOrVictory(turnNotes, ultCutinTriggered);
     if (postBeat2Clear.ended || postBeat2Clear.stageCleared) {
       return true;
     }
@@ -3652,9 +3810,16 @@
       };
       updateTurnPhaseDOM();
     });
+    if (turnClip) {
+      turnClip.durationMs = Math.max(turnClip.durationMs, maxScheduledBeatEnd + 160);
+    }
     match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
     syncAllUI();
     return true;
+    } finally {
+      recordingClip = null;
+      commitVisualClip(turnClip);
+    }
   }
 
   function handleTurnTimeout() {
@@ -3698,7 +3863,7 @@
    * 10. 일시정지 · 포커스 보호 · 옵션 토글 · 저장소 초기화
    * ========================================================================= */
   function togglePause() {
-    if (match.phase === "PLAYING" || match.phase === "REWARD") {
+    if (match.phase === "PLAYING" || match.phase === "REWARD" || match.phase === "STAGE_CLEAR") {
       match.pausedReturnPhase = match.phase;
       match.phase = "PAUSED";
       match.lastLog = `일시정지됨 — 남은 턴 시간 ${(match.turnRemainingMs / 1000).toFixed(1)}초에서 멈췄습니다.`;
@@ -3721,7 +3886,19 @@
   function toggleReduceMotion() {
     persisted.settings.reduceMotion = !persisted.settings.reduceMotion;
     if (persisted.settings.reduceMotion) {
-      clearVisualEffectsImmediately();
+      if (match.phase === "STAGE_CLEAR") {
+        if (match.stageIndex >= STAGES.length - 1) {
+          clearVisualEffectsImmediately();
+          finishMatch("VICTORY", `Stage 5 심연의 암흑룡 격파 (남은 체력 ${match.heroHp})`);
+        } else {
+          clearVisualEffectsImmediately();
+          match.phase = "REWARD";
+          const clearedStage = getCurrentStage();
+          match.lastLog = `Stage ${clearedStage.stageNumber} [${clearedStage.name}] 돌파! 유물 3개 중 1개를 선택하세요 (1·2·3 또는 클릭).`;
+        }
+      } else {
+        clearVisualEffectsImmediately();
+      }
     }
     savePersistedData(persisted);
     syncAllUI();
@@ -3830,6 +4007,11 @@
       dom.phaseStepPlayer.classList.add("is-active");
       dom.phaseStepPlayer.textContent = "1. 일시정지 중";
       dom.phaseStepEnemy.textContent = "2. 적군 턴 정지됨";
+    } else if (match.phase === "STAGE_CLEAR") {
+      dom.phaseStepPlayer.classList.add("is-ult-active");
+      dom.phaseStepPlayer.textContent = "★ STAGE CLEAR! ★";
+      dom.phaseStepEnemy.textContent =
+        match.stageIndex >= STAGES.length - 1 ? "승리 결과 집계 중..." : "잠시 후 유물 선택 오픈...";
     } else if (match.phase === "REWARD") {
       dom.phaseStepPlayer.classList.add("is-ult-active");
       dom.phaseStepPlayer.textContent = "유물 3택 1 보상 중";
@@ -3989,6 +4171,10 @@
       dom.stateBadge.textContent = match.windowFocused
         ? `진행 중 · Stage ${match.stageIndex + 1}`
         : "포커스 보호 · 대기";
+    } else if (match.phase === "STAGE_CLEAR") {
+      dom.stateBadge.classList.add("state-reward");
+      dom.stateBadge.textContent =
+        match.stageIndex >= STAGES.length - 1 ? "보스 격파 · 승리 연출 중" : "스테이지 클리어 · 보상 준비";
     } else if (match.phase === "REWARD") {
       dom.stateBadge.classList.add("state-reward");
       dom.stateBadge.textContent = "유물 선택 (3택 1)";
@@ -4012,7 +4198,7 @@
     updateTimerDOM();
 
     dom.overlayCard.classList.toggle("is-reward-mode", match.phase === "REWARD");
-    if (match.phase === "PLAYING") {
+    if (match.phase === "PLAYING" || match.phase === "STAGE_CLEAR") {
       dom.stageOverlay.hidden = true;
       dom.relicChoices.hidden = true;
       dom.overlayActions.hidden = false;
@@ -4763,7 +4949,7 @@
     const c = visual.ultCutin;
     if (!c) return;
     const p = 1 - c.lifeMs / c.maxLifeMs;
-    const slideX = p < 0.22 ? -90 * (1 - p / 0.22) : p > 0.82 ? 70 * ((p - 0.82) / 0.18) : 0;
+    const slideX = p < 0.16 ? -110 * (1 - p / 0.16) : p > 0.86 ? 95 * ((p - 0.86) / 0.14) : 0;
 
     ctx.save();
     ctx.fillStyle = "rgba(2, 6, 23, 0.82)";
@@ -4817,7 +5003,7 @@
     ctx.strokeStyle = "#facc15";
     ctx.lineWidth = 2.5;
     ctx.strokeRect(portraitX - 6, portraitY - 6, 84, 84);
-    drawPixelSprite(ctx, c.heroId, portraitX, portraitY, 4.5, false, p < 0.08);
+    drawPixelSprite(ctx, c.heroId, portraitX, portraitY, 4.5, false, p < 0.05);
 
     // 우측 필살기 오의 타이포그래피
     const textX = Math.round(234 + slideX * 0.5);
@@ -5410,15 +5596,21 @@
       }
     );
 
-    // 다수 생존 적 2D 유닛 + 턴 행동 순서/의도 칩 + 미니 HP 바 렌더링
-    getAliveEnemies().forEach((e, idx) => {
-      const ev = visual.enemyVisuals.get(e.uid);
-      const ex = ev ? ev.x : getCellCenter(e.r, e.c).x;
-      const ey = ev ? ev.y : getCellCenter(e.r, e.c).y;
-      const pat = getEnemyPatternObj(e);
-      const scale = e.isBoss ? 2.55 : 2.25;
+    // 다수 적 2D 유닛 (소멸 연출 포함) + 턴 행동 순서/의도 칩 + 미니 HP 바 렌더링
+    const aliveOrder = getAliveEnemies();
+    visual.enemyVisuals.forEach((ev) => {
+      if (ev.visible === false) return;
+      const liveEnemy = match.enemies.find((m) => m.uid === ev.uid);
+      const isDying = ev.dyingMs > 0;
+      const ex = ev.x;
+      const ey = ev.y;
+      const scale = (liveEnemy ? liveEnemy.isBoss : ev.isBoss) ? 2.55 : 2.25;
+      const facing = liveEnemy ? liveEnemy.facing : ev.facing;
+      const isPhase2 = liveEnemy ? liveEnemy.phase2 : ev.phase2;
+      const isStunned = !isDying && Boolean(liveEnemy ? liveEnemy.stunned : ev.stunned);
+      const pat = liveEnemy && !isDying ? getEnemyPatternObj(liveEnemy) : { type: "none" };
 
-      if (!reduce && visual.activeEnemyUid === e.uid) {
+      if (!reduce && !isDying && visual.activeEnemyUid === ev.uid) {
         ctx.save();
         ctx.strokeStyle = "#facc15";
         ctx.lineWidth = 2.5;
@@ -5428,33 +5620,45 @@
         ctx.restore();
       }
 
+      ctx.save();
+      if (!reduce && isDying) {
+        const dissolveRatio = Math.max(0.08, ev.dyingMs / Math.max(1, ev.maxDyingMs || 360));
+        ctx.globalAlpha = dissolveRatio;
+      }
+
       drawAnimatedUnit(
         ctx,
-        e.id,
+        ev.id,
         ex,
         ey,
         scale,
-        e.facing,
-        ev ? ev.anim : createUnitAnimState("idle", e.facing),
-        !reduce && ev && ev.hitFlashMs > 0,
+        facing,
+        ev.anim || createUnitAnimState("idle", facing),
+        !reduce && (ev.hitFlashMs > 0 || (isDying && ev.dyingMs > ev.maxDyingMs * 0.55)),
         visual.animClockMs,
         reduce,
         isPaused,
         {
-          phase2Aura: e.phase2,
-          showEnemyShield: pat.type === "guard" || (ev && ev.anim.pose === "guard"),
-          stunned: e.stunned
+          phase2Aura: !isDying && isPhase2,
+          showEnemyShield: !isDying && (pat.type === "guard" || (ev.anim && ev.anim.pose === "guard")),
+          stunned: isStunned
         }
       );
+      ctx.restore();
 
-      const eHp = ev ? ev.displayHp : e.hp;
-      const eLag = ev ? ev.lagHp : e.hp;
-      drawHpBar(ctx, Math.round(ex - 22), Math.round(ey - 22), 44, 4, eHp, eLag, e.maxHp, e.phase2 ? "#f43f5e" : "#ef4444");
+      if (isDying || !liveEnemy || liveEnemy.hp <= 0) {
+        return;
+      }
+
+      const idx = aliveOrder.findIndex((m) => m.uid === ev.uid);
+      const eHp = ev.displayHp;
+      const eLag = ev.lagHp;
+      drawHpBar(ctx, Math.round(ex - 22), Math.round(ey - 22), 44, 4, eHp, eLag, liveEnemy.maxHp, isPhase2 ? "#f43f5e" : "#ef4444");
 
       const orderNums = ["①", "②", "③", "④"];
       const intentIcon = pat.type === "stunned" ? "💫" : pat.type === "guard" ? "🛡" : pat.type === "charge" ? "⚡" : "⚔";
-      const markTag = match.heroId === "cat" && match.markedEnemyUid === e.uid ? "🎯" : "";
-      const chipText = `${orderNums[idx] || idx + 1}${intentIcon}${markTag}`;
+      const markTag = match.heroId === "cat" && match.markedEnemyUid === ev.uid ? "🎯" : "";
+      const chipText = `${orderNums[idx >= 0 ? idx : 0] || idx + 1}${intentIcon}${markTag}`;
       ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
       ctx.fillRect(Math.round(ex - 28), Math.round(ey - 17), markTag ? 32 : 22, 12);
       ctx.fillStyle = markTag ? "#facc15" : pat.type === "charge" ? "#fde047" : "#f8fafc";
@@ -5691,6 +5895,45 @@
       decayVisualList(visual.ultFieldEffects, dt);
       decayVisualList(visual.comboEffects, dt);
 
+      if (visual.activeClip) {
+        const clip = visual.activeClip;
+        const clipSpeed =
+          clip.isUlt || clip.isStageClear
+            ? 1
+            : visual.turnQueue.length >= 8
+            ? 2.4
+            : visual.turnQueue.length >= 4
+            ? 1.8
+            : visual.turnQueue.length >= 2
+            ? 1.35
+            : 1;
+        clip.elapsedMs += dt * clipSpeed;
+
+        for (let i = 0; i < clip.events.length; i += 1) {
+          const ev = clip.events[i];
+          if (!ev.fired && clip.elapsedMs >= ev.delayMs) {
+            ev.fired = true;
+            ev.fn();
+          }
+        }
+
+        if (clip.elapsedMs >= clip.durationMs) {
+          for (let i = 0; i < clip.events.length; i += 1) {
+            const ev = clip.events[i];
+            if (!ev.fired) {
+              ev.fired = true;
+              ev.fn();
+            }
+          }
+          const doneCb = clip.onComplete;
+          visual.activeClip = null;
+          if (doneCb) doneCb();
+          if (visual.turnQueue.length > 0 && (match.phase === "PLAYING" || match.phase === "STAGE_CLEAR")) {
+            startVisualClip(visual.turnQueue.shift());
+          }
+        }
+      }
+
       for (let i = visual.scheduledEvents.length - 1; i >= 0; i -= 1) {
         visual.scheduledEvents[i].delayMs -= dt;
         if (visual.scheduledEvents[i].delayMs <= 0) {
@@ -5703,14 +5946,14 @@
         visual.heroVisualPos.x = x;
         visual.heroVisualPos.y = y;
       });
-      if (visual.heroAnim.pose === "idle") {
+      if (visual.heroAnim.pose === "idle" && !visual.activeClip && visual.turnQueue.length === 0) {
         const hp = getCellCenter(match.heroR, match.heroC);
         const alpha = Math.min(1, dt * 0.025);
         visual.heroVisualPos.x += (hp.x - visual.heroVisualPos.x) * alpha;
         visual.heroVisualPos.y += (hp.y - visual.heroVisualPos.y) * alpha;
       }
 
-      visual.enemyVisuals.forEach((ev) => {
+      for (const [uid, ev] of visual.enemyVisuals.entries()) {
         advanceUnitClip(ev.anim, dt, (x, y) => {
           ev.x = x;
           ev.y = y;
@@ -5718,7 +5961,15 @@
         ev.hitFlashMs = Math.max(0, ev.hitFlashMs - dt);
         if (ev.lagHp > ev.displayHp) ev.lagHp = Math.max(ev.displayHp, ev.lagHp - dt * 0.065);
         else ev.lagHp = ev.displayHp;
-      });
+
+        if (ev.dyingMs > 0) {
+          ev.dyingMs -= dt;
+          if (ev.dyingMs <= 0) {
+            ev.visible = false;
+            visual.enemyVisuals.delete(uid);
+          }
+        }
+      }
 
       if (visual.lagHeroHp > visual.displayHeroHp) {
         visual.lagHeroHp = Math.max(visual.displayHeroHp, visual.lagHeroHp - dt * 0.065);
