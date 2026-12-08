@@ -1494,6 +1494,12 @@ body.reduce-motion *::after {
   scroll-behavior: auto !important;
 }
 
+.command-section.is-action-locked .cmd-btn,
+.command-section.is-action-locked .move-btn {
+  opacity: 0.72;
+  cursor: wait;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

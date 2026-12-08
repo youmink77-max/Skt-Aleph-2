@@ -1643,6 +1643,7 @@
     visual.lagHeroHp = match.heroHp;
     visual.heroAnim = createUnitAnimState("idle", match.heroFacing);
     syncEnemyVisualMap(true);
+    syncCommandLockUI();
   }
 
   function clearVisualEffectsImmediately() {
@@ -1701,11 +1702,27 @@
     visual.scheduledEvents.push({ delayMs: clampedDelay, fn });
   }
 
+  function isActionLocked() {
+    return !persisted.settings.reduceMotion && Boolean(visual.activeClip);
+  }
+
+  function syncCommandLockUI() {
+    if (!dom.commandSection) return;
+    const locked = (match.phase === "PLAYING" || match.phase === "STAGE_CLEAR") && (match.phase === "STAGE_CLEAR" || isActionLocked());
+    dom.commandSection.classList.toggle("is-action-locked", locked);
+    dom.commandSection.setAttribute("aria-busy", locked ? "true" : "false");
+    const btns = [dom.cmdUp, dom.cmdDown, dom.cmdLeft, dom.cmdRight, dom.cmdAttack, dom.cmdSkill, dom.cmdGuard, dom.cmdUlt];
+    for (let i = 0; i < btns.length; i += 1) {
+      if (btns[i]) btns[i].setAttribute("aria-busy", locked ? "true" : "false");
+    }
+  }
+
   function startVisualClip(clip) {
     if (!clip) return;
     clip.events.sort((a, b) => a.delayMs - b.delayMs);
     clip.elapsedMs = 0;
     visual.activeClip = clip;
+    syncCommandLockUI();
     for (let i = 0; i < clip.events.length; i += 1) {
       const ev = clip.events[i];
       if (!ev.fired && ev.delayMs <= 0) {
@@ -1718,15 +1735,8 @@
   function commitVisualClip(clip) {
     if (!clip || persisted.settings.reduceMotion) return;
     if (!clip.events.length && !clip.onComplete) return;
-    if (!visual.activeClip) {
-      startVisualClip(clip);
-    } else {
-      if (visual.turnQueue.length >= 16) {
-        const dropIdx = visual.turnQueue.findIndex((c) => !c.isUlt && !c.isStageClear);
-        if (dropIdx >= 0) visual.turnQueue.splice(dropIdx, 1);
-      }
-      visual.turnQueue.push(clip);
-    }
+    visual.turnQueue.length = 0;
+    startVisualClip(clip);
   }
 
   function setHeroPose(pose, durationMs, opts = {}) {
@@ -1972,6 +1982,7 @@
     selectedHeroSummary: document.getElementById("selected-hero-summary"),
     heroRoster: document.getElementById("hero-roster"),
     mpIndicator: document.getElementById("mp-indicator"),
+    commandSection: document.querySelector(".command-section"),
     cmdUp: document.getElementById("cmd-up"),
     cmdDown: document.getElementById("cmd-down"),
     cmdLeft: document.getElementById("cmd-left"),
@@ -2663,6 +2674,10 @@
       match.phase === "VICTORY" ||
       match.phase === "DEFEAT"
     ) {
+      return false;
+    }
+
+    if (isActionLocked()) {
       return false;
     }
 
@@ -3905,19 +3920,9 @@
     }
     refreshAllEnemyTelegraphs();
     const nextTurnNum = match.turn;
-    scheduleVisual(maxScheduledBeatEnd, () => {
-      visual.turnPhaseState = "PLAYER_WAIT";
-      visual.activeEnemyUid = null;
-      visual.turnBanner = {
-        text: `TURN ${nextTurnNum} · PLAYER PHASE`,
-        color: "#38bdf8",
-        lifeMs: 520,
-        maxLifeMs: 520
-      };
-      updateTurnPhaseDOM();
-    });
     if (turnClip) {
-      turnClip.durationMs = Math.max(turnClip.durationMs, maxScheduledBeatEnd + 160);
+      turnClip.unlockTurnNum = nextTurnNum;
+      turnClip.durationMs = Math.max(turnClip.durationMs, maxScheduledBeatEnd + 20);
     }
     match.lastLog = `[턴 ${match.turn - 1}] ${turnNotes.join(" · ")}`;
     syncAllUI();
@@ -4449,6 +4454,7 @@
       ? `플레이 기록 표 보기 (${persisted.runHistory.length}건)`
       : `플레이 기록 표 닫기 (${persisted.runHistory.length}건)`;
 
+    syncCommandLockUI();
     updateTurnPhaseDOM();
     renderHistoryTable();
     renderBattleStage();
@@ -6009,7 +6015,7 @@
     }
 
     // 2D 마우스 호버 셀 & 이동/공격 가이드 커서
-    if (visual.hoverCell && match.phase === "PLAYING") {
+    if (visual.hoverCell && match.phase === "PLAYING" && !isActionLocked()) {
       const hr = visual.hoverCell.r;
       const hc = visual.hoverCell.c;
       const htx = BOARD_GEOM.startX + hc * (BOARD_GEOM.cellW + BOARD_GEOM.gap);
@@ -6516,9 +6522,11 @@
 
     if (match.phase === "PLAYING" && match.windowFocused && !visual.ultCutin) {
       match.elapsedMs += dt;
-      match.turnRemainingMs -= dt;
-      if (match.turnRemainingMs <= 0) handleTurnTimeout();
-      else updateTimerDOM();
+      if (!visual.activeClip) {
+        match.turnRemainingMs -= dt;
+        if (match.turnRemainingMs <= 0) handleTurnTimeout();
+        else updateTimerDOM();
+      }
     }
 
     const canAnimate = !persisted.settings.reduceMotion && match.phase !== "PAUSED" && match.windowFocused;
@@ -6546,17 +6554,7 @@
 
       if (visual.activeClip) {
         const clip = visual.activeClip;
-        const clipSpeed =
-          clip.isUlt || clip.isStageClear
-            ? 1
-            : visual.turnQueue.length >= 8
-            ? 2.4
-            : visual.turnQueue.length >= 4
-            ? 1.8
-            : visual.turnQueue.length >= 2
-            ? 1.35
-            : 1;
-        clip.elapsedMs += dt * clipSpeed;
+        clip.elapsedMs += dt;
 
         for (let i = 0; i < clip.events.length; i += 1) {
           const ev = clip.events[i];
@@ -6577,9 +6575,20 @@
           const doneCb = clip.onComplete;
           visual.activeClip = null;
           if (doneCb) doneCb();
-          if (visual.turnQueue.length > 0 && (match.phase === "PLAYING" || match.phase === "STAGE_CLEAR")) {
-            startVisualClip(visual.turnQueue.shift());
+          if (match.phase === "PLAYING") {
+            visual.turnPhaseState = "PLAYER_WAIT";
+            visual.activeEnemyUid = null;
+            if (clip.unlockTurnNum) {
+              visual.turnBanner = {
+                text: `TURN ${clip.unlockTurnNum} · PLAYER PHASE`,
+                color: "#38bdf8",
+                lifeMs: 520,
+                maxLifeMs: 520
+              };
+            }
+            updateTurnPhaseDOM();
           }
+          syncCommandLockUI();
         }
       }
 
